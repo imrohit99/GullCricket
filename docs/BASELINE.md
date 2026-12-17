@@ -126,12 +126,12 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 | `ABoxCricketGameMode` | Runs the match flow |
 | `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
 | `ABoxArena`, `ACricketBall`, `ABowlerCharacter`, `AFielderCharacter` | What you see: the box, the ball, the bowler and the fielders |
-| `UCricketerBody`, `UCricketerAnim` | A mannequin in a kit, with a cap or helmet and a bat |
+| `UCricketerBody`, `UCricketerAnim` | One of the Rocketbox people in a kit, with a cap or helmet, and pads and a bat for batters |
 | `UGullSounds` | Every sound and when to play it |
 | `ABatterPawn` | Cameras, controls and the batter on strike |
 | `UScoreboardWidget` | Score, messages and control hints |
 
-`UCricketerAnim` takes the mannequin's idle and jog, then bends the body into cricket poses in code: the batting stance and swing, the bowling arm, the keeper's crouch and the throw. There are no Blueprints yet.
+`UCricketerAnim` takes an idle and a jog, then bends the body into cricket poses in code: the batting stance and swing, the bowling arm, the keeper's crouch and the throw. There are no Blueprints yet.
 
 ### Ball flight
 
@@ -183,7 +183,7 @@ Player bowling, the toss, menus, the eliminator, characters, sound and a finishe
 - **Toss:** call heads or tails. The winner picks, and the computer usually chooses to chase.
 - **Menus:** a main menu with overs, house rules and sound, and a pause menu. Settings are saved.
 - **Eliminator:** a tied match goes to one over each with two wickets, and again if that is tied.
-- **Looks:** Unreal's mannequins in team kits, in a street of textured buildings. [ASSETS.md](ASSETS.md) lists every source.
+- **Looks:** Microsoft Rocketbox people in team kits, in a street of textured buildings. [ASSETS.md](ASSETS.md) lists every source.
 
 ## Tests for milestone 1
 

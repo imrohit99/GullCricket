@@ -1,16 +1,17 @@
 # Assets and licences
 
-Where everything in `Content` came from, checked on 17 December 2026. Nothing here needs a credit, and all of it can be used in a game that is sold.
+Where everything in `Content` came from, checked on 17 December 2026. Only the players need a credit, and all of it can be used in a game that is sold.
 
-## Unreal Engine content
+## Players
 
 | Asset | Source | Licence |
 |---|---|---|
-| Manny and Quinn mannequins, with their idle and jog animations (`Content/Characters`) | Templates that come with Unreal Engine 5.9 | Unreal Engine EULA |
+| Seven people from the [Microsoft Rocketbox library](https://github.com/microsoft/Microsoft-Rocketbox): `Male_Adult_08`, `10`, `11`, `12`, `16`, `17` and `Female_Adult_17` (`Content/Characters/Rocketbox`) | Microsoft, on GitHub | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) |
+| `A_Idle` and `A_Jog`, fitted to those people from Unreal's mannequin animations | Templates that come with Unreal Engine 5.9 | Unreal Engine EULA |
 
-The EULA allows this content in Unreal games. It does not allow sharing the files publicly on their own, so **keep the GitHub repo private** while they are in it.
+The MIT licence asks for its notice to be kept with copies, so it is in `docs/licenses/ROCKETBOX.txt`. Put it in the credits of any released game too. The EULA allows the animations in Unreal games, but not sharing the files publicly on their own.
 
-The mannequins wear new materials made for this game. `M_Player` paints the shirt, trim, trousers, skin, pads and gloves by body part, so each team's colours are just settings.
+`M_Player` recolours each person's own clothes into the team's kit and leaves skin and shoes alone, so the kits are just colour settings. The pads are our own model.
 
 ## Quixel Megascans
 
@@ -48,7 +49,7 @@ Licence pages: [ambientCG](https://docs.ambientcg.com/license), [Poly Haven](htt
 
 `Scripts/make_sounds_and_meshes.py` makes these from scratch:
 
-- The bat, stumps, bails, cap and helmet
+- The bat, stumps, bails, cap, helmet and pads
 - The sounds of the bat, bounce, net, stumps, catch, throw, coin and menu
 
-`Scripts/create_look.py` imports everything and builds the materials.
+`Scripts/create_players.py` imports the players and fits the animations. `Scripts/create_look.py` imports everything else and builds the materials.

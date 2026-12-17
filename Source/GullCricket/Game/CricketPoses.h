@@ -27,11 +27,14 @@ namespace CricketPoses
 	/** A right-hander side-on, with the bowler to their left. */
 	FBatting BattingStance();
 
+	/** The bat at its highest, ready to come down. */
+	FBatting Backlift();
+
 	/**
-	 * The whole shot. Time runs from 0, meets the ball at Lead, and settles about half a second later.
+	 * The whole shot, starting from how the batter stands now. Time runs from 0, meets the ball at Lead, and settles about a second later.
 	 * Angle is the aim in degrees off straight, and positive is the off side.
 	 */
-	FBatting Shot(float Time, float Lead, float Angle, bool bLofted);
+	FBatting Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted);
 
 	/** Leaning on the bat at the bowler's end. */
 	FBatting WaitingWithBat();

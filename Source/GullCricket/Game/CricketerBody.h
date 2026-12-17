@@ -26,7 +26,7 @@ struct GULLCRICKET_API FTeamKit
 	static FTeamKit Computer();
 };
 
-/** An Unreal mannequin dressed as a cricketer, with a cap or helmet and, for batters, a bat. */
+/** One of the Rocketbox people dressed as a cricketer, with a cap or helmet and, for batters, a bat. */
 UCLASS()
 class GULLCRICKET_API UCricketerBody : public USkeletalMeshComponent
 {
@@ -57,10 +57,14 @@ public:
 	float HeadHeight() const;
 
 private:
-	void PlaceOnHead(UStaticMeshComponent* Hat);
+	/** Fixes a part to a bone, offset from the joint as the body stands unposed. */
+	void PlaceOn(UStaticMeshComponent* Part, FName Bone, const FVector& Offset, float Scale);
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Hat;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Pads;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Bat;
@@ -79,6 +83,6 @@ private:
 
 	FCricketerPose Wanted;
 	bool bBatter = false;
-	/** Picks the build, skin and hair, so players do not all look the same. */
+	/** Picks the person, so players do not all look the same. */
 	int32 Look = 0;
 };

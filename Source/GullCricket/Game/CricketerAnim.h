@@ -9,7 +9,7 @@ class UAnimSequence;
 
 /**
  * What a cricketer's body is doing now. Places are in the mesh's own space, where the body faces +Y, its right is -X, and Z is up.
- * The idle and jog animations come from the mannequin, and everything here is added on top.
+ * The idle and jog animations were fitted to these bodies from Unreal's mannequin, and everything here is added on top.
  * Angles are in degrees and distances in cm. Two poses can be blended, so a movement is a list of poses.
  */
 struct GULLCRICKET_API FCricketerPose
@@ -86,7 +86,7 @@ private:
 	float JogTime = 0.f;
 };
 
-/** Plays the mannequin's idle and jog, then bends the body into cricket poses. */
+/** Plays the idle and jog, then bends the body into cricket poses. */
 UCLASS(Transient, NotBlueprintable)
 class GULLCRICKET_API UCricketerAnim : public UAnimInstance
 {

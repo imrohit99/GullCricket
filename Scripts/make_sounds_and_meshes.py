@@ -170,4 +170,20 @@ cap = Mesh()
 cap.loft([circle(11.6, 10.0, 2.0, 24), circle(11.8, 10.2, 5.0, 24), circle(10.2, 9.0, 9.0, 24), circle(6.0, 5.4, 11.6, 24), circle(1.2, 1.1, 12.2, 24)])
 cap.loft([[(8.0 + 10.5 * math.cos(a), 8.2 * math.sin(a), z) for a in [(-90 + i * 180 / 11) * math.pi / 180 for i in range(12)]] for z in (2.2, 3.0)])
 cap.save("SM_Cap")
+
+
+# A batting pad, with the knee joint at the origin and +x to the front. It wraps round the shin from the instep to above the knee.
+def pad_ring(z, front, wrap):
+    angles = [(-wrap + i * 2 * wrap / 18) * math.pi / 180 for i in range(19)]
+    # Canes run down the front.
+    outer = [((front + (0.55 if i % 3 else -0.25)) * math.cos(a) + 0.6, (front + (0.55 if i % 3 else -0.25)) * 0.92 * math.sin(a), z) for i, a in enumerate(angles)]
+    inner = [((front - 2.0) * math.cos(a), (front - 2.0) * 0.92 * math.sin(a), z) for a in reversed(angles)]
+    return outer + inner
+
+
+pad = Mesh()
+pad.loft([pad_ring(-38.5, 8.2, 70), pad_ring(-36.0, 8.6, 85), pad_ring(-22.0, 9.3, 95), pad_ring(-8.5, 9.6, 95), pad_ring(-7.5, 9.2, 95),
+          pad_ring(-6.5, 10.3, 95), pad_ring(-3.5, 10.9, 95), pad_ring(-1.0, 10.3, 95), pad_ring(0.0, 10.3, 92), pad_ring(3.0, 11.0, 90),
+          pad_ring(5.5, 10.4, 86), pad_ring(6.5, 10.2, 80), pad_ring(14.0, 10.6, 62), pad_ring(17.0, 10.2, 40)])
+pad.save("SM_Pad")
 print("made", sorted(os.listdir(f"{OUT}/sounds")), sorted(os.listdir(f"{OUT}/models")))

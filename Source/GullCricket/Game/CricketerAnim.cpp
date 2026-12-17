@@ -70,12 +70,20 @@ namespace
 		const TCHAR* UpperArm;
 		const TCHAR* LowerArm;
 		const TCHAR* Hand;
-		const TCHAR* Suffix;
 		/** 1 for the right, and -1 for the left. */
 		double Sign;
+
+		/** Fingers count from the thumb, 0, to the little finger, 4. Joints count from the knuckle, 0. */
+		FString Finger(int32 Index, int32 Joint) const
+		{
+			return FString::Printf(TEXT("Bip01-%s-Finger%d%s"), Sign > 0.0 ? TEXT("R") : TEXT("L"), Index, Joint == 0 ? TEXT("") : Joint == 1 ? TEXT("1") : TEXT("2"));
+		}
 	};
-	const FSide RightSide = { TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), TEXT("_r"), 1.0 };
-	const FSide LeftSide = { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("_l"), -1.0 };
+	const FSide RightSide = { TEXT("Bip01-R-Thigh"), TEXT("Bip01-R-Calf"), TEXT("Bip01-R-Foot"), TEXT("Bip01-R-UpperArm"), TEXT("Bip01-R-Forearm"), TEXT("Bip01-R-Hand"), 1.0 };
+	const FSide LeftSide = { TEXT("Bip01-L-Thigh"), TEXT("Bip01-L-Calf"), TEXT("Bip01-L-Foot"), TEXT("Bip01-L-UpperArm"), TEXT("Bip01-L-Forearm"), TEXT("Bip01-L-Hand"), -1.0 };
+	const TCHAR* const PelvisBone = TEXT("Bip01-Pelvis");
+	const TCHAR* const NeckBone = TEXT("Bip01-Neck");
+	const TCHAR* const HeadBone = TEXT("Bip01-Head");
 
 	/** Editing of one evaluated pose, in the mesh's own space. */
 	class FBody
@@ -141,9 +149,8 @@ namespace
 		/** Which way the hand points: along the fingers, from the little finger to the index, and out of the palm. */
 		void HandAxes(const FSide& Side, FVector& OutFingers, FVector& OutAcross, FVector& OutPalm)
 		{
-			const FString Suffix(Side.Suffix);
-			OutFingers = (Place(TEXT("middle_01") + Suffix) - Place(Side.Hand)).GetSafeNormal();
-			const FVector Knuckles = Place(TEXT("index_01") + Suffix) - Place(TEXT("pinky_01") + Suffix);
+			OutFingers = (Place(Side.Finger(2, 0)) - Place(Side.Hand)).GetSafeNormal();
+			const FVector Knuckles = Place(Side.Finger(1, 0)) - Place(Side.Finger(4, 0));
 			OutAcross = (Knuckles - OutFingers * (Knuckles | OutFingers)).GetSafeNormal();
 			OutPalm = (OutFingers ^ OutAcross) * Side.Sign;
 		}
@@ -156,18 +163,17 @@ namespace
 			FVector Palm;
 			HandAxes(Side, Fingers, Across, Palm);
 			const FVector Axis = (Fingers ^ Palm).GetSafeNormal();
-			const FString Suffix(Side.Suffix);
 			const float Joints[] = { 58.f, 72.f, 44.f };
-			for (const TCHAR* Finger : { TEXT("index_0"), TEXT("middle_0"), TEXT("ring_0"), TEXT("pinky_0") })
+			for (int32 Finger = 1; Finger <= 4; ++Finger)
 			{
 				for (int32 Joint = 0; Joint < 3; ++Joint)
 				{
-					Turn(FString::Printf(TEXT("%s%d%s"), Finger, Joint + 1, *Suffix), Degrees(Axis, Joints[Joint] * Amount));
+					Turn(Side.Finger(Finger, Joint), Degrees(Axis, Joints[Joint] * Amount));
 				}
 			}
 			// The thumb comes across to meet the fingers.
-			Turn(TEXT("thumb_02") + Suffix, Degrees(Axis, 30.f * Amount));
-			Turn(TEXT("thumb_03") + Suffix, Degrees(Axis, 35.f * Amount));
+			Turn(Side.Finger(0, 1), Degrees(Axis, 30.f * Amount));
+			Turn(Side.Finger(0, 2), Degrees(Axis, 35.f * Amount));
 		}
 
 		/** Closes a hand round a handle at this point. The index finger is on the side nearer the blade, as on any bat or hammer. */
@@ -199,7 +205,7 @@ namespace
 			Output.Pose.NormalizeRotations();
 		}
 
-		/** How a bone is turned when the mannequin stands in its modelled pose. */
+		/** How a bone is turned when the body stands in its modelled pose. */
 		FQuat ReferenceRotation(const TCHAR* Name) const
 		{
 			const FReferenceSkeleton& Skeleton = Bones.GetReferenceSkeleton();
@@ -240,6 +246,37 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 		FAnimationRuntime::BlendTwoPosesTogether(RunData, StandData, FMath::Min(Pose.Run, 1.f), Result);
 	}
 
+	// The animations were fitted to one person. Everyone else keeps the lengths of their own bones, and their own face.
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	const int32 PelvisIndex = Bones.GetPoseBoneIndexForBoneName(PelvisBone);
+	const FCompactPoseBoneIndex PelvisPose = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PelvisIndex));
+	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+	{
+		if (Bone > PelvisPose)
+		{
+			Output.Pose[Bone].SetTranslation(Output.Pose.GetRefPose(Bone).GetTranslation());
+		}
+	}
+	// The jog moves the root along, but the game decides where everyone is.
+	Output.Pose[FCompactPoseBoneIndex(0)] = FTransform(FRotator(0.f, 90.f, 0.f));
+
+	// The idle stands at ease with one foot back. Cricket poses start from standing square instead, and take only the arms from it.
+	const float Square = FMath::Clamp(Pose.Planted, 0.f, 1.f) * (1.f - FMath::Clamp(Pose.Run, 0.f, 1.f));
+	if (Square > 0.f)
+	{
+		const FReferenceSkeleton& Skeleton = Bones.GetReferenceSkeleton();
+		for (const TCHAR* Name : { PelvisBone, TEXT("Bip01-Spine"), TEXT("Bip01-Spine1"), TEXT("Bip01-Spine2"), RightSide.Thigh, RightSide.Calf, RightSide.Foot, LeftSide.Thigh, LeftSide.Calf, LeftSide.Foot })
+		{
+			const FCompactPoseBoneIndex Bone = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Bones.GetPoseBoneIndexForBoneName(Name)));
+			FTransform Standing = Output.Pose.GetRefPose(Bone);
+			if (Bone == PelvisPose)
+			{
+				Standing = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Skeleton.FindBoneIndex(Name)).GetRelativeTransform(Output.Pose[FCompactPoseBoneIndex(0)]);
+			}
+			Output.Pose[Bone].BlendWith(Standing, Square);
+		}
+	}
+
 	FBody Body(Output);
 
 	// Feet first, while they are still where the animation put them.
@@ -259,7 +296,7 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	}
 
 	// Hips, then the legs to match.
-	const FCompactPoseBoneIndex Pelvis = Body.Find(TEXT("pelvis"));
+	const FCompactPoseBoneIndex Pelvis = Body.Find(PelvisBone);
 	FTransform Hips = Body.Get(Pelvis);
 	Hips.AddToTranslation(Pose.Hips);
 	Hips.SetRotation(Degrees(Up, -Pose.HipTurn) * Hips.GetRotation());
@@ -278,11 +315,12 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	}
 
 	// The back bends a little at each of three places, so it curves. It bends about the hips' own axes.
+	const float Breath = FMath::Sin(Time * 1.7f) * 0.8f;
 	const FQuat Facing = Degrees(Up, -Pose.HipTurn);
 	const FVector Sideways = Facing.RotateVector(Right);
 	const FVector Ahead = Facing.RotateVector(Front);
-	const FQuat Bend = Degrees(Up, -Pose.Twist / 3.f) * Degrees(Ahead, Pose.Tilt / 3.f) * Degrees(Sideways, Pose.Lean / 3.f);
-	for (const TCHAR* Bone : { TEXT("spine_01"), TEXT("spine_03"), TEXT("spine_05") })
+	const FQuat Bend = Degrees(Up, -Pose.Twist / 3.f) * Degrees(Ahead, Pose.Tilt / 3.f) * Degrees(Sideways, (Pose.Lean + Breath) / 3.f);
+	for (const TCHAR* Bone : { TEXT("Bip01-Spine"), TEXT("Bip01-Spine1"), TEXT("Bip01-Spine2") })
 	{
 		Body.Turn(Bone, Bend);
 	}
@@ -290,10 +328,10 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	// Eyes on the ball. The neck does part of the work, and neither turns further than a person can.
 	if (Pose.Look > 0.f)
 	{
-		const FVector LocalFace = Body.ReferenceRotation(TEXT("head")).UnrotateVector(Front);
-		for (const TPair<const TCHAR*, float>& Part : { TPair<const TCHAR*, float>(TEXT("neck_01"), 0.5f), TPair<const TCHAR*, float>(TEXT("head"), 1.f) })
+		const FVector LocalFace = Body.ReferenceRotation(HeadBone).UnrotateVector(Front);
+		for (const TPair<const TCHAR*, float>& Part : { TPair<const TCHAR*, float>(NeckBone, 0.5f), TPair<const TCHAR*, float>(HeadBone, 1.f) })
 		{
-			const FTransform Head = Body.Get(Body.Find(TEXT("head")));
+			const FTransform Head = Body.Get(Body.Find(HeadBone));
 			const FVector Face = Head.GetRotation().RotateVector(LocalFace);
 			const FVector Wanted = (Pose.LookAt - Head.GetLocation()).GetSafeNormal();
 			FVector Axis;
@@ -308,7 +346,7 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 		const FVector Shoulder = Body.Place(RightSide.UpperArm);
 		const float Angle = FMath::DegreesToRadians(Pose.ArmAngle);
 		const FVector Direction = Ahead * FMath::Sin(Angle) - Up * FMath::Cos(Angle) + Sideways * 0.1;
-		Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Shoulder + Direction.GetSafeNormal() * 56.0, Sideways * 30.0, Pose.ArmStraight);
+		Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Shoulder + Direction.GetSafeNormal() * 54.5, Sideways * 30.0, Pose.ArmStraight);
 	}
 	Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Pose.RightHand, Pose.RightElbow, Pose.RightReach);
 	Body.Reach(LeftSide.UpperArm, LeftSide.LowerArm, LeftSide.Hand, Pose.LeftHand, Pose.LeftElbow, Pose.LeftReach);

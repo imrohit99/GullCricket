@@ -39,7 +39,7 @@ ABatterPawn::ABatterPawn()
 	Body->SetupAttachment(BodyRoot);
 	// Side-on, facing the off side.
 	Body->SetRelativeRotation(FRotator::ZeroRotator);
-	Body->BuildParts(this, true, 1 + 2);
+	Body->BuildParts(this, true, 3);
 
 	AimPivot = CreateDefaultSubobject<USceneComponent>(TEXT("AimPivot"));
 	AimPivot->SetupAttachment(Root);
@@ -51,6 +51,10 @@ ABatterPawn::ABatterPawn()
 static TAutoConsoleVariable<FString> CVarView(
 	TEXT("gull.View"), TEXT(""),
 	TEXT("For checking poses. Holds the camera at \"x y z pitch yaw fov\". Empty gives the normal view."));
+
+static TAutoConsoleVariable<float> CVarShot(
+	TEXT("gull.Shot"), -999.f,
+	TEXT("For checking poses. Plays the same shot over and over, at this many degrees off straight. Positive is the off side."));
 
 void ABatterPawn::LookFromBowlersEnd(bool bBowlersEnd)
 {
@@ -224,6 +228,7 @@ void ABatterPawn::RunTo(float X, bool bRunning)
 void ABatterPawn::ResetStance()
 {
 	SwingTime = -1.f;
+	Lift = 0.f;
 	bRunningNow = false;
 	Running = 0.f;
 	LastX = StanceFeet.X;
@@ -259,11 +264,21 @@ void ABatterPawn::Tick(float DeltaSeconds)
 		Body->HoldBat(CricketPoses::WaitingWithBat(), Running);
 		return;
 	}
+	if (CVarShot.GetValueOnGameThread() > -180.f)
+	{
+		constexpr float WaitSeconds = 0.8f;
+		ShotLoop = FMath::Fmod(ShotLoop + DeltaSeconds, 2.4f);
+		const CricketPoses::FBatting Lifted = CricketPoses::FBatting::Blend(CricketPoses::BattingStance(), CricketPoses::Backlift(), (ShotLoop - 0.3f) / 0.35f);
+		Body->HoldBat(ShotLoop < WaitSeconds ? Lifted : CricketPoses::Shot(Lifted, ShotLoop - WaitSeconds, SwingLead, CVarShot.GetValueOnGameThread(), false), 0.f, true);
+		return;
+	}
+	const CricketPoses::FBatting Ready = CricketPoses::FBatting::Blend(CricketPoses::BattingStance(), CricketPoses::Backlift(), Lift);
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
-		Body->HoldBat(CricketPoses::Shot(SwingTime, SwingLead, SwingYaw, bSwingLofted), 0.f, true);
+		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted), 0.f, true);
 		return;
 	}
-	Body->HoldBat(CricketPoses::BattingStance(), 0.f, true);
+	Lift = FMath::FInterpTo(Lift, bBallComing ? 1.f : 0.f, DeltaSeconds, 9.f);
+	Body->HoldBat(Ready, 0.f, true);
 }

@@ -13,7 +13,8 @@ namespace
 	int32 NextLook()
 	{
 		static int32 Count = 0;
-		return Count++ % 5;
+		const int32 Looks[] = { 0, 1, 4, 6, 5 };
+		return Looks[Count++ % UE_ARRAY_COUNT(Looks)];
 	}
 }
 
@@ -25,7 +26,7 @@ AFielderCharacter::AFielderCharacter()
 	Body = CreateDefaultSubobject<UCricketerBody>(TEXT("Body"));
 	Body->SetupAttachment(Root);
 	bIsBatter = GetClass()->GetFName() == TEXT("PartnerCharacter");
-	Body->BuildParts(this, bIsBatter, bIsBatter ? 3 : NextLook());
+	Body->BuildParts(this, bIsBatter, bIsBatter ? 5 : NextLook());
 }
 
 void AFielderCharacter::Wear(const FTeamKit& Kit)

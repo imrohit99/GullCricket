@@ -7,6 +7,36 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	/** The people who can play, and what their clothes are like. Scripts/create_players.py imports them. */
+	struct FPerson
+	{
+		const TCHAR* Name;
+		/** How bright their own shirt and trousers are, which the kit colours are worked out from. */
+		float ShirtLight;
+		float TrouserLight;
+		/** The height of the bottom of the shirt, in cm. */
+		float Hem;
+		/** Wears a cap of their own. */
+		bool bOwnCap;
+	};
+	const FPerson People[] = {
+		{ TEXT("Male_Adult_10"), 0.054f, 0.022f, 89.f, false },
+		{ TEXT("Male_Adult_17"), 0.265f, 0.038f, 88.f, true },
+		{ TEXT("Male_Adult_12"), 0.045f, 0.194f, 90.f, false },
+		{ TEXT("Male_Adult_11"), 0.020f, 0.140f, 88.f, false },
+		{ TEXT("Male_Adult_16"), 0.088f, 0.149f, 87.f, false },
+		{ TEXT("Male_Adult_08"), 0.362f, 0.021f, 86.f, false },
+		{ TEXT("Female_Adult_17"), 0.263f, 0.311f, 84.f, false },
+	};
+
+	const FPerson& PersonFor(int32 Look)
+	{
+		return People[Look % UE_ARRAY_COUNT(People)];
+	}
+}
+
 FTeamKit FTeamKit::Player()
 {
 	return FTeamKit();
@@ -28,11 +58,11 @@ UCricketerBody::UCricketerBody()
 	SetGenerateOverlapEvents(false);
 	bUseAttachParentBound = false;
 	VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	// The mannequin faces +Y, and actors face +X.
+	// The body faces +Y, and actors face +X.
 	SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleAnim(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> JogAnim(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd.MF_Unarmed_Jog_Fwd"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleAnim(TEXT("/Game/Characters/Rocketbox/A_Idle.A_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> JogAnim(TEXT("/Game/Characters/Rocketbox/A_Jog.A_Jog"));
 	Idle = IdleAnim.Object;
 	Jog = JogAnim.Object;
 }
@@ -42,15 +72,19 @@ void UCricketerBody::BuildParts(AActor* Owner, bool bInBatter, int32 InLook)
 	bBatter = bInBatter;
 	Look = InLook;
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Manny(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Quinn(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
-	SetSkeletalMeshAsset(Look % 3 == 1 ? Quinn.Object : Manny.Object);
+	const FString Person = FString::Printf(TEXT("SKM_%s"), PersonFor(Look).Name);
+	ConstructorHelpers::FObjectFinder<USkeletalMesh> Found(*FString::Printf(TEXT("/Game/Characters/Rocketbox/%s.%s"), *Person, *Person));
+	SetSkeletalMeshAsset(Found.Object);
 	SetAnimInstanceClass(UCricketerAnim::StaticClass());
 
 	const FString Name = GetName();
 	Hat = GullShapes::AddMesh(Owner, this, FName(*(Name + TEXT("Hat"))), bBatter ? TEXT("/Game/Meshes/SM_Helmet.SM_Helmet") : TEXT("/Game/Meshes/SM_Cap.SM_Cap"));
 	if (bBatter)
 	{
+		for (const TCHAR* Side : { TEXT("R"), TEXT("L") })
+		{
+			Pads.Add(GullShapes::AddMesh(Owner, this, FName(*(Name + TEXT("Pad") + Side)), TEXT("/Game/Meshes/SM_Pad.SM_Pad")));
+		}
 		Bat = Owner->CreateDefaultSubobject<USceneComponent>(FName(*(Name + TEXT("Bat"))));
 		Bat->SetupAttachment(this);
 		Bat->SetUsingAbsoluteLocation(true);
@@ -72,51 +106,77 @@ void UCricketerBody::BeginPlay()
 		// Nobody breathes in step.
 		Anim->StartTime = 0.1f + Look * 0.73f;
 	}
-	PlaceOnHead(Hat);
+	// Hats and pads are modelled facing +X. A hat is centred on the head, and a pad on the knee.
+	PlaceOn(Hat, TEXT("Bip01-Head"), FVector(0.f, 2.2f, 11.f), bBatter ? 1.f : 1.04f);
+	Hat->SetVisibility(bBatter || !PersonFor(Look).bOwnCap);
 	if (bBatter)
 	{
+		PlaceOn(Pads[0], TEXT("Bip01-R-Calf"), FVector(0.f, 0.5f, 0.f), 1.f);
+		PlaceOn(Pads[1], TEXT("Bip01-L-Calf"), FVector(0.f, 0.5f, 0.f), 1.f);
+		for (UStaticMeshComponent* Pad : Pads)
+		{
+			GullShapes::PaintTextured(Pad, TEXT("Fabric081C"), FLinearColor(1.25f, 1.22f, 1.12f), 22.f);
+		}
 		GullShapes::PaintTextured(Blade, TEXT("Wood095"), FLinearColor(1.15f, 1.05f, 0.85f), 60.f);
 		GullShapes::Paint(Grip, FLinearColor(0.02f, 0.02f, 0.025f));
 	}
 }
 
-void UCricketerBody::PlaceOnHead(UStaticMeshComponent* Part)
+void UCricketerBody::PlaceOn(UStaticMeshComponent* Part, FName Bone, const FVector& Offset, float Scale)
 {
 	if (!Part || !GetSkeletalMeshAsset())
 	{
 		return;
 	}
 	const FReferenceSkeleton& Skeleton = GetSkeletalMeshAsset()->GetRefSkeleton();
-	const int32 HeadBone = Skeleton.FindBoneIndex(TEXT("head"));
-	if (HeadBone == INDEX_NONE)
+	const int32 Index = Skeleton.FindBoneIndex(Bone);
+	if (Index == INDEX_NONE)
 	{
 		return;
 	}
-	// Hats are modelled facing +X about the middle of the head. Work out where that is from the head bone.
-	const FTransform Head = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, HeadBone);
-	const FTransform Middle(FRotator(0.f, 90.f, 0.f), Head.GetLocation() + FVector(0.f, 2.5f, 8.5f));
-	Part->AttachToComponent(this, FAttachmentTransformRules::KeepRelativeTransform, TEXT("head"));
-	Part->SetRelativeTransform(Middle.GetRelativeTransform(Head));
+	const FTransform Joint = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Index);
+	const FTransform Place(FRotator(0.f, 90.f, 0.f), Joint.GetLocation() + Offset, FVector(Scale));
+	Part->AttachToComponent(this, FAttachmentTransformRules::KeepRelativeTransform, Bone);
+	Part->SetRelativeTransform(Place.GetRelativeTransform(Joint));
 }
 
 void UCricketerBody::Wear(const FTeamKit& Kit)
 {
-	const FLinearColor Skins[] = { FLinearColor(0.30f, 0.15f, 0.08f), FLinearColor(0.42f, 0.24f, 0.14f), FLinearColor(0.17f, 0.08f, 0.04f), FLinearColor(0.52f, 0.32f, 0.21f) };
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Player.M_Player"));
-	if (!Material)
+	const FPerson& Person = PersonFor(Look);
+	auto Dress = [&](int32 Slot, const TCHAR* Material, const TCHAR* Part) -> UMaterialInstanceDynamic*
 	{
-		return;
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Materials/%s.%s"), Material, Material));
+		if (!Base || Slot >= GetNumMaterials())
+		{
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Base, this);
+		for (const TCHAR* Kind : { TEXT("D"), TEXT("N") })
+		{
+			const FString Name = FString::Printf(TEXT("T_%s_%s_%s"), Person.Name, Part, Kind);
+			if (UTexture* Texture = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Characters/Rocketbox/Textures/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				Instance->SetTextureParameterValue(FName(FString::Printf(TEXT("Map%s"), Kind)), Texture);
+			}
+		}
+		SetMaterial(Slot, Instance);
+		return Instance;
+	};
+	if (UMaterialInstanceDynamic* Cloth = Dress(0, TEXT("M_Player"), TEXT("body")))
+	{
+		Cloth->SetVectorParameterValue(TEXT("Shirt"), Kit.Shirt);
+		Cloth->SetVectorParameterValue(TEXT("Trim"), Kit.Trim);
+		Cloth->SetVectorParameterValue(TEXT("Trousers"), Kit.Trousers);
+		Cloth->SetScalarParameterValue(TEXT("ShirtLight"), Person.ShirtLight);
+		Cloth->SetScalarParameterValue(TEXT("TrouserLight"), Person.TrouserLight);
+		Cloth->SetScalarParameterValue(TEXT("Hem"), Person.Hem);
+		Cloth->SetScalarParameterValue(TEXT("Gloves"), bBatter || Look == 0 ? 1.f : 0.f);
 	}
-	UMaterialInstanceDynamic* Cloth = UMaterialInstanceDynamic::Create(Material, this);
-	Cloth->SetVectorParameterValue(TEXT("Shirt"), Kit.Shirt);
-	Cloth->SetVectorParameterValue(TEXT("Trim"), Kit.Trim);
-	Cloth->SetVectorParameterValue(TEXT("Trousers"), Kit.Trousers);
-	Cloth->SetVectorParameterValue(TEXT("Skin"), Skins[Look % UE_ARRAY_COUNT(Skins)]);
-	Cloth->SetScalarParameterValue(TEXT("Pads"), bBatter ? 1.f : 0.f);
-	Cloth->SetScalarParameterValue(TEXT("Gloves"), bBatter || Look == 0 ? 1.f : 0.f);
-	for (int32 Slot = 0; Slot < GetNumMaterials(); ++Slot)
+	Dress(1, TEXT("M_Head"), TEXT("head"));
+	// Loose hair would stick out through a helmet.
+	if (UMaterialInstanceDynamic* Hair = Dress(2, TEXT("M_Hair"), TEXT("opacity")))
 	{
-		SetMaterial(Slot, Cloth);
+		Hair->SetScalarParameterValue(TEXT("Shown"), bBatter ? 0.f : 1.f);
 	}
 	GullShapes::PaintTextured(Hat, TEXT("Fabric081C"), Kit.Shirt * 0.8f, 30.f);
 }
@@ -163,12 +223,12 @@ void UCricketerBody::HoldBat(const CricketPoses::FBatting& Batting, float Runnin
 
 FVector UCricketerBody::RightHandLocation() const
 {
-	const FTransform Hand = GetSocketTransform(TEXT("hand_r"));
-	const FVector Fingers = GetSocketLocation(TEXT("middle_01_r"));
+	const FTransform Hand = GetSocketTransform(TEXT("Bip01-R-Hand"));
+	const FVector Fingers = GetSocketLocation(TEXT("Bip01-R-Finger2"));
 	return Fingers + (Fingers - Hand.GetLocation()).GetSafeNormal() * 4.f;
 }
 
 float UCricketerBody::HeadHeight() const
 {
-	return GetSocketLocation(TEXT("head")).Z + 18.f;
+	return GetSocketLocation(TEXT("Bip01-Head")).Z + 18.f;
 }

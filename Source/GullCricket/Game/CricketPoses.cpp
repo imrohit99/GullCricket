@@ -41,119 +41,143 @@ FTransform FBatting::BatTransform() const
 	return FTransform(FRotationMatrix::MakeFromZX(-Blade, Face).ToQuat(), Hands);
 }
 
-FBatting CricketPoses::BattingStance()
-{
-	// Side-on, feet just wider than the shoulders, knees soft, back bent from the hips, and the head level and turned to the bowler.
-	// The hands are together by the back hip, with the bat lifted behind.
-	FBatting Key;
-	Key.Body = Planted();
-	Key.Body.Hips = FVector(0.f, -9.f, -9.f);
-	Key.Body.RightFoot = FVector(-13.f, 0.f, 0.f);
-	Key.Body.LeftFoot = FVector(13.f, 0.f, 0.f);
-	Key.Body.KneesOut = 6.f;
-	Key.Body.HipTurn = 4.f;
-	Key.Body.Lean = 25.f;
-	Key.Body.Twist = 12.f;
-	Key.Body.LookAt = FVector(1500.f, 60.f, 170.f);
-	Key.Body.Look = 1.f;
-	Key.Body.RightElbow = FVector(-34.f, -14.f, -6.f);
-	Key.Body.LeftElbow = FVector(26.f, 12.f, -18.f);
-	Key.Hands = FVector(-13.f, 33.f, 96.f);
-	Key.Blade = FVector(-0.72f, 0.12f, 0.5f).GetSafeNormal();
-	Key.Face = FVector(0.15f, 0.95f, 0.1f);
-	return Key;
-}
-
 namespace
 {
-	/** The bat at its highest, with the front foot on its way. */
-	FBatting TopOfBacklift()
+	/**
+	 * One moment of a cover drive, measured from a side-on slow replay. docs/POSES.md says how.
+	 * The back foot stays 32 cm behind the middle of the stance, and everything is placed from there.
+	 */
+	struct FDriveKey
 	{
-		FBatting Key = CricketPoses::BattingStance();
-		Key.Body.Hips = FVector(5.f, -7.f, -10.f);
-		Key.Body.HipTurn = -14.f;
-		Key.Body.Twist = -16.f;
-		Key.Body.LeftFoot = FVector(30.f, 2.f, 7.f);
-		Key.Hands = FVector(-27.f, 26.f, 116.f);
-		Key.Blade = FVector(-0.5f, 0.05f, 0.86f).GetSafeNormal();
+		/** Seconds from meeting the ball. */
+		float At;
+		FVector Hips;
+		float HipTurn;
+		float Lean;
+		float Twist;
+		float Tilt;
+		FVector FrontFoot;
+		float BackHeel;
+		FVector Hands;
+		FVector Blade;
+		FVector Face;
+		FVector FrontElbow;
+		FVector BackElbow;
+		FVector LookAt;
+	};
+
+	const FVector Bowler(1500.f, 60.f, 170.f);
+	const FVector Pitch(170.f, 75.f, 10.f);
+	const FVector AtBat(75.f, 85.f, 20.f);
+
+	const FDriveKey Drive[] = {
+		// Waiting, with the bat up behind.
+		{ -0.68f, FVector(4.f, -11.f, -7.f), 6.f, 30.f, 12.f, 8.f, FVector(26.f, 0.f, 0.f), 0.f, FVector(4.f, 33.f, 97.f), FVector(-0.68f, 0.1f, 0.72f), FVector(0.2f, 0.95f, 0.1f), FVector(30.f, 10.f, -15.f), FVector(-40.f, -16.f, 18.f), Bowler },
+		// The bat at its highest and the front foot starting to move.
+		{ -0.38f, FVector(5.f, -11.f, -6.f), 2.f, 30.f, 0.f, 8.f, FVector(27.f, 0.f, 4.f), 0.f, FVector(-10.f, 29.f, 107.f), FVector(-0.1f, -0.15f, 1.f), FVector(0.1f, 1.f, 0.15f), FVector(26.f, 14.f, -12.f), FVector(-40.f, -16.f, 24.f), Bowler },
+		{ -0.2f, FVector(9.f, -10.f, -9.f), 6.f, 32.f, 2.f, 8.f, FVector(37.f, 4.f, 3.f), 4.f, FVector(4.f, 32.f, 98.f), FVector(-0.35f, 0.f, 0.93f), FVector(0.5f, 0.8f, 0.2f), FVector(28.f, 14.f, -4.f), FVector(-34.f, -14.f, -6.f), Pitch },
+		{ -0.12f, FVector(13.f, -9.f, -10.f), 14.f, 32.f, 10.f, 2.f, FVector(41.f, 8.f, 0.f), 10.f, FVector(28.f, 38.f, 93.f), FVector(-0.93f, 0.08f, 0.33f), FVector(0.3f, 0.45f, 0.85f), FVector(24.f, 22.f, 12.f), FVector(-26.f, -10.f, -20.f), AtBat },
+		{ -0.04f, FVector(18.f, -7.f, -10.f), 20.f, 30.f, 22.f, -8.f, FVector(41.f, 9.f, 0.f), 20.f, FVector(42.f, 44.f, 98.f), FVector(-0.5f, 0.16f, -0.85f), FVector(0.85f, 0.1f, -0.5f), FVector(14.f, 18.f, 34.f), FVector(-16.f, 0.f, -32.f), AtBat },
+		// Meeting the ball, with the front elbow high.
+		{ 0.f, FVector(20.f, -6.f, -9.f), 24.f, 28.f, 28.f, -14.f, FVector(41.f, 9.f, 0.f), 26.f, FVector(50.f, 44.f, 103.f), FVector(-0.1f, 0.18f, -1.f), FVector(1.f, 0.35f, -0.05f), FVector(10.f, 16.f, 38.f), FVector(-12.f, 4.f, -34.f), AtBat },
+		{ 0.08f, FVector(24.f, -5.f, -8.f), 32.f, 24.f, 36.f, -18.f, FVector(41.f, 9.f, 0.f), 30.f, FVector(58.f, 40.f, 125.f), FVector(0.5f, 0.35f, -0.8f), FVector(0.8f, 0.4f, 0.6f), FVector(4.f, 10.f, 42.f), FVector(6.f, 12.f, -38.f), AtBat },
+		// Hands high in front of the eyes, and the face of the bat open to the sky.
+		{ 0.16f, FVector(27.f, -4.f, -9.f), 38.f, 20.f, 42.f, -20.f, FVector(41.f, 9.f, 0.f), 32.f, FVector(56.f, 32.f, 150.f), FVector(0.78f, 0.35f, -0.5f), FVector(0.45f, 0.2f, 0.87f), FVector(-2.f, 6.f, 44.f), FVector(10.f, 14.f, -40.f), FVector(160.f, 120.f, 30.f) },
+		{ 0.26f, FVector(28.f, -4.f, -10.f), 40.f, 18.f, 44.f, -20.f, FVector(41.f, 9.f, 0.f), 34.f, FVector(52.f, 28.f, 163.f), FVector(0.78f, 0.3f, -0.52f), FVector(0.5f, 0.2f, 0.84f), FVector(-4.f, 4.f, 44.f), FVector(10.f, 12.f, -40.f), FVector(400.f, 300.f, 40.f) },
+		// Letting the bat fall while watching it go.
+		{ 0.8f, FVector(25.f, -4.f, -9.f), 40.f, 14.f, 40.f, -14.f, FVector(41.f, 9.f, 0.f), 30.f, FVector(46.f, 30.f, 146.f), FVector(0.3f, 0.2f, -0.94f), FVector(0.9f, 0.3f, 0.3f), FVector(6.f, 6.f, 38.f), FVector(6.f, 10.f, -38.f), FVector(900.f, 600.f, 60.f) },
+	};
+	/** The aim of the drive that was measured, in degrees off straight. */
+	constexpr float CoverAngle = 38.f;
+
+	FBatting FromKey(const FDriveKey& From)
+	{
+		FBatting Key;
+		Key.Body = Planted();
+		Key.Body.Hips = From.Hips;
+		Key.Body.HipTurn = From.HipTurn;
+		Key.Body.Lean = From.Lean;
+		Key.Body.Twist = From.Twist;
+		Key.Body.Tilt = From.Tilt;
+		Key.Body.RightFoot = FVector(-20.f, 0.f, 0.f);
+		Key.Body.RightHeel = From.BackHeel;
+		Key.Body.LeftFoot = From.FrontFoot;
+		Key.Body.KneesOut = 8.f;
+		Key.Body.LookAt = From.LookAt;
+		Key.Body.Look = 1.f;
+		Key.Body.LeftElbow = From.FrontElbow;
+		Key.Body.RightElbow = From.BackElbow;
+		Key.Hands = From.Hands;
+		Key.Blade = From.Blade.GetSafeNormal();
+		Key.Face = From.Face.GetSafeNormal();
 		return Key;
 	}
 
-	/** Front foot planted towards the ball, weight over the bent front knee, back heel up, and the bat coming down straight. */
-	FBatting Contact(float Angle, bool bLofted)
+	FBatting DriveAt(float At)
 	{
-		FBatting Key = CricketPoses::BattingStance();
-		Key.Body.Hips = bLofted ? FVector(14.f, -5.f, -14.f) : FVector(25.f, -2.f, -20.f);
-		Key.Body.HipTurn = 16.f;
-		Key.Body.LeftFoot = FVector(bLofted ? 46.f : 58.f, 12.f, 0.f);
-		Key.Body.RightFoot = FVector(-13.f, 0.f, 0.f);
-		Key.Body.RightHeel = bLofted ? 12.f : 32.f;
-		Key.Body.Lean = bLofted ? 16.f : 30.f;
-		Key.Body.Tilt = bLofted ? 0.f : 10.f;
-		Key.Body.Twist = 8.f - Angle * 0.12f;
-		Key.Body.LookAt = FVector(60.f, 70.f, 20.f);
-		Key.Body.Look = 0.85f;
-		// The front elbow is high, which keeps the bat straight.
-		Key.Body.LeftElbow = FVector(26.f, 26.f, 10.f);
-		Key.Body.RightElbow = FVector(-18.f, -6.f, -34.f);
-		Key.Hands = FVector(31.f, 47.f, bLofted ? 90.f : 84.f);
-		Key.Blade = FVector(bLofted ? 0.12f : -0.08f, 0.16f, -1.f).GetSafeNormal();
-		Key.Face = TurnAbout(FVector(1.f, 0.f, bLofted ? 0.25f : -0.08f), Angle * 0.5f);
-		return Key;
+		int32 Next = 1;
+		while (Next < UE_ARRAY_COUNT(Drive) - 1 && Drive[Next].At < At)
+		{
+			++Next;
+		}
+		const FDriveKey& A = Drive[Next - 1];
+		const FDriveKey& B = Drive[Next];
+		return FBatting::Blend(FromKey(A), FromKey(B), (At - A.At) / (B.At - A.At));
 	}
 
-	/** Arms long, with the bat swinging up through the line of the shot. */
-	FBatting Through(float Angle, bool bLofted)
+	/** Turns the swing after contact towards where the shot is aimed. */
+	void Aim(FBatting& Key, float Degrees)
 	{
-		FBatting Key = Contact(Angle, bLofted);
+		const FVector Middle(20.f, 10.f, 0.f);
+		Key.Hands = Middle + TurnAbout(Key.Hands - Middle, Degrees);
+		Key.Blade = TurnAbout(Key.Blade, Degrees);
+		Key.Face = TurnAbout(Key.Face, Degrees);
+		Key.Body.LookAt = TurnAbout(Key.Body.LookAt, Degrees);
+		Key.Body.HipTurn -= Degrees * 0.35f;
+		Key.Body.Twist -= Degrees * 0.35f;
+	}
+
+	/** Going over the top: the same drive, but standing taller and swinging right through, over the front shoulder. */
+	FBatting LoftedFinish(float Angle)
+	{
+		FBatting Key = DriveAt(0.16f);
 		const FVector Line = TurnAbout(FVector(1.f, 0.f, 0.f), Angle * 0.6f);
-		Key.Body.HipTurn = 34.f - Angle * 0.2f;
-		Key.Body.Twist = 22.f - Angle * 0.22f;
-		Key.Body.RightHeel = bLofted ? 30.f : 45.f;
-		Key.Body.LookAt = Line * 500.f + FVector(0.f, 0.f, 90.f);
-		Key.Hands = FVector(22.f, 30.f, 0.f) + Line * 30.f + FVector(0.f, 0.f, bLofted ? 132.f : 118.f);
-		Key.Blade = (Line * 0.9f + FVector(0.f, 0.f, bLofted ? 0.6f : 0.25f)).GetSafeNormal();
-		Key.Face = (FVector(0.f, 0.f, 1.f) - Line * 0.3f).GetSafeNormal();
-		return Key;
-	}
-
-	/** Hands high in front of the head, elbows up, and the bat over the front shoulder. */
-	FBatting Finish(float Angle, bool bLofted)
-	{
-		FBatting Key = Through(Angle, bLofted);
-		const FVector Line = TurnAbout(FVector(1.f, 0.f, 0.f), Angle * 0.6f);
+		Key.Body.Hips = FVector(22.f, -5.f, -6.f);
 		Key.Body.HipTurn = 46.f - Angle * 0.25f;
 		Key.Body.Twist = 30.f - Angle * 0.25f;
-		Key.Body.Lean = bLofted ? 4.f : 16.f;
-		Key.Body.LookAt = Line * 900.f + FVector(0.f, 0.f, bLofted ? 320.f : 130.f);
+		Key.Body.Lean = 4.f;
+		Key.Body.Tilt = -6.f;
+		Key.Body.LookAt = Line * 900.f + FVector(0.f, 0.f, 320.f);
 		Key.Body.LeftElbow = FVector(34.f, 12.f, 16.f);
 		Key.Body.RightElbow = FVector(-6.f, 34.f, -4.f);
-		Key.Hands = FVector(bLofted ? 24.f : 30.f, 16.f, bLofted ? 162.f : 152.f) + Line * 8.f;
-		Key.Blade = FVector(-0.45f, -0.72f, bLofted ? -0.2f : 0.32f).GetSafeNormal();
+		Key.Hands = FVector(32.f, 20.f, 160.f) + Line * 8.f;
+		Key.Blade = FVector(-0.45f, -0.72f, -0.1f).GetSafeNormal();
 		Key.Face = FVector(0.5f, -0.5f, 0.7f).GetSafeNormal();
 		return Key;
 	}
 }
 
-FBatting CricketPoses::Shot(float Time, float Lead, float Angle, bool bLofted)
+FBatting CricketPoses::BattingStance()
 {
-	const float Top = Lead * 0.45f;
-	if (Time < Top)
-	{
-		return FBatting::Blend(BattingStance(), TopOfBacklift(), Ease(0.f, Top, Time));
-	}
+	return FromKey(Drive[0]);
+}
+
+FBatting CricketPoses::Backlift()
+{
+	return FromKey(Drive[1]);
+}
+
+FBatting CricketPoses::Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted)
+{
 	if (Time < Lead)
 	{
-		// Faster as it comes down, like a real swing.
-		const float Alpha = (Time - Top) / (Lead - Top);
-		return FBatting::Blend(TopOfBacklift(), Contact(Angle, bLofted), Alpha * Alpha);
+		const float Alpha = Time / Lead;
+		return FBatting::Blend(From, DriveAt(FMath::Lerp(-0.24f, 0.f, Alpha)), Ease(0.f, 0.4f, Alpha));
 	}
 	const float After = Time - Lead;
-	if (After < 0.1f)
-	{
-		return FBatting::Blend(Contact(Angle, bLofted), Through(Angle, bLofted), After / 0.1f);
-	}
-	return FBatting::Blend(Through(Angle, bLofted), Finish(Angle, bLofted), Ease(0.1f, 0.34f, After));
+	FBatting Key = DriveAt(After);
+	Aim(Key, (Angle - CoverAngle) * 0.6f * Ease(0.f, 0.1f, After));
+	return bLofted ? FBatting::Blend(Key, LoftedFinish(Angle), Ease(0.06f, 0.3f, After)) : Key;
 }
 
 FBatting CricketPoses::WaitingWithBat()

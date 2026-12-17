@@ -40,7 +40,8 @@ Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Appl
 - `Source/GullCricket/Game/CricketPoses.cpp`: every body pose. See `docs/POSES.md` for how to check one.
 - `Source/GullCricket/Tests`: automation tests. Add one for every rule or flight change.
 - `Scripts/create_assets.py`: rebuilds the materials, default rules and level. It overwrites them, so do not run it after editing those by hand.
-- `Scripts/create_look.py`: imports the downloads in `docs/ASSETS.md` and builds the textured materials. Add `--materials-only` to rebuild just the materials, or `--megascans-only` for the Quixel textures and the materials.
+- `Scripts/create_players.py`: imports the Rocketbox people and fits the idle and jog to them. It needs Unreal's mannequins copied into `Content/Characters/Mannequins` first, and they can be deleted afterwards.
+- `Scripts/create_look.py`: imports the downloads in `docs/ASSETS.md` and builds the textured materials. Add `--materials-only` to rebuild just the materials, `--megascans-only` for the Quixel textures and the materials, or `--meshes-only` for our own models and the materials.
 
 ## Unreal MCP
 
