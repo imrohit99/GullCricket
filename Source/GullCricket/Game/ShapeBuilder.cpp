@@ -40,6 +40,8 @@ namespace
 			if (UTexture* Texture = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Textures/%s.%s"), *Asset, *Asset)))
 			{
 				Instance->SetTextureParameterValue(Slot[0], Texture);
+				// Some scans cover a wide strip, so they must not be squeezed into a square.
+				Instance->SetScalarParameterValue(TEXT("Aspect"), Texture->GetSurfaceHeight() / FMath::Max(1.f, Texture->GetSurfaceWidth()));
 			}
 		}
 		Instance->SetVectorParameterValue(TEXT("Tint"), Tint);

@@ -1,6 +1,6 @@
 # Assets and licences
 
-Where everything in `Content` came from, checked on 16 December 2026. Nothing here needs a credit, and all of it can be used in a game that is sold.
+Where everything in `Content` came from, checked on 17 December 2026. Nothing here needs a credit, and all of it can be used in a game that is sold.
 
 ## Unreal Engine content
 
@@ -12,17 +12,29 @@ The EULA allows this content in Unreal games. It does not allow sharing the file
 
 The mannequins wear new materials made for this game. `M_Player` paints the shirt, trim, trousers, skin, pads and gloves by body part, so each team's colours are just settings.
 
+## Quixel Megascans
+
+These came from [Fab](https://www.fab.com) at no cost on 16 December 2026, under the [Fab Standard License](https://www.fab.com/eula). The account owner approved accepting it.
+
+| Asset | Used for | Name in `Content/Textures` |
+|---|---|---|
+| [Grass Cut](https://www.fab.com/listings/25b144b3-c2a4-4720-bfc0-1f062dc71eb1) | Turf | `T_GrassCut` |
+| [Thai Packed Clay Road](https://www.fab.com/listings/ffc57cd3-71da-43c2-8dfe-6d4682b8ad23) | Pitch | `T_PackedClay` |
+| [Cobblestone](https://www.fab.com/listings/4e7353f7-e487-4a9a-bfdd-8618a5ce5fe2) | Street | `T_Cobblestone` |
+| [Brick Wall Worn](https://www.fab.com/listings/499d9ba7-f361-491c-b66e-c16c89bac34a) | Buildings | `T_BrickWorn` |
+| [Brick Wall](https://www.fab.com/listings/d146cec9-ad9b-46ca-b4b7-8aa047e1b0b4) | Buildings | `T_BrickPainted` |
+| [Cracked Wall Plaster](https://www.fab.com/listings/24afd982-72fd-4614-a49c-1c2a13399863) | Buildings | `T_PlasterCracked` |
+| [Damaged Wall Plaster](https://www.fab.com/listings/8aac8806-896c-4243-b44a-605baae3dba2) | Buildings | `T_PlasterDamaged` |
+
+The licence allows these in a game, sold or free, and in a private repo shared with people working on it. It does not allow sharing the textures on their own, so this is a second reason to **keep the GitHub repo private**. Do not mix them with GPL or Creative Commons ShareAlike content.
+
 ## Free downloads
 
 All of these are CC0, which means public domain.
 
 | Asset | Source | Used for |
 |---|---|---|
-| [Grass005](https://ambientcg.com/view?id=Grass005) | ambientCG | Turf |
-| [Fabric061](https://ambientcg.com/view?id=Fabric061) | ambientCG | Pitch matting |
-| [Concrete049](https://ambientcg.com/view?id=Concrete049), [Concrete034](https://ambientcg.com/view?id=Concrete034) | ambientCG | Street, and posts |
-| [Plaster007](https://ambientcg.com/view?id=Plaster007), [PaintedPlaster017](https://ambientcg.com/view?id=PaintedPlaster017) | ambientCG | Buildings |
-| [Bricks105](https://ambientcg.com/view?id=Bricks105), [Bricks106A](https://ambientcg.com/view?id=Bricks106A) | ambientCG | Buildings |
+| [Concrete034](https://ambientcg.com/view?id=Concrete034) | ambientCG | Posts |
 | [Wood095](https://ambientcg.com/view?id=Wood095) | ambientCG | Bat, stumps and bails |
 | [Fabric081C](https://ambientcg.com/view?id=Fabric081C), [Fabric086](https://ambientcg.com/view?id=Fabric086) | ambientCG | Team kits, caps and the ball |
 | [rollershutter_door](https://polyhaven.com/a/rollershutter_door), [rollershutter_window_01](https://polyhaven.com/a/rollershutter_window_01) | Poly Haven | Shop fronts |
@@ -40,7 +52,3 @@ Licence pages: [ambientCG](https://docs.ambientcg.com/license), [Poly Haven](htt
 - The sounds of the bat, bounce, net, stumps, catch, throw, coin and menu
 
 `Scripts/create_look.py` imports everything and builds the materials.
-
-## Not used yet
-
-Quixel Megascans are on [Fab](https://www.fab.com). Epic announced in November 2026 that they are free again, but they need an Epic sign-in and acceptance of Fab's licence. That has to be done by the account owner.

@@ -140,14 +140,14 @@ void ABoxArena::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	GullShapes::PaintTextured(Turf[0], TEXT("Concrete049"), FLinearColor(0.75f, 0.75f, 0.8f), 400.f);
-	if (UMaterialInstanceDynamic* Grass = GullShapes::PaintTextured(Turf[1], TEXT("Grass005"), FLinearColor(0.8f, 0.95f, 0.75f), 260.f))
+	GullShapes::PaintTextured(Turf[0], TEXT("Cobblestone"), FLinearColor(0.95f, 0.9f, 0.85f), 300.f);
+	if (UMaterialInstanceDynamic* Grass = GullShapes::PaintTextured(Turf[1], TEXT("GrassCut"), FLinearColor(0.85f, 1.25f, 0.9f), 230.f))
 	{
 		Grass->SetScalarParameterValue(TEXT("StripeCm"), 150.f);
 		Grass->SetScalarParameterValue(TEXT("RoughScale"), 1.2f);
 	}
-	// The strip is woven coir matting, as many box cricket pitches are.
-	GullShapes::PaintTextured(Turf[2], TEXT("Fabric061"), FLinearColor(1.9f, 1.25f, 0.7f), 90.f);
+	// The scan is orange clay. The tint dries it out to the pale brown of a rolled pitch.
+	GullShapes::PaintTextured(Turf[2], TEXT("PackedClay"), FLinearColor(1.1f, 1.35f, 1.9f), 260.f);
 	for (UStaticMeshComponent* Line : Lines)
 	{
 		GullShapes::Paint(Line, FLinearColor(0.85f, 0.85f, 0.85f), 0.05f);
@@ -160,11 +160,14 @@ void ABoxArena::OnConstruction(const FTransform& Transform)
 	{
 		GullShapes::PaintTextured(Part, TEXT("Wood095"), FLinearColor(1.2f, 1.f, 0.75f), 40.f);
 	}
-	const TCHAR* Sets[] = { TEXT("Plaster007"), TEXT("Bricks105"), TEXT("PaintedPlaster017"), TEXT("Bricks106A"), TEXT("PaintedPlaster017") };
+	// Gain evens out how bright the scans are, so the wall colours below look the same on each.
+	const struct { const TCHAR* Set; float Gain; } Sets[] = {
+		{ TEXT("PlasterDamaged"), 0.8f }, { TEXT("BrickWorn"), 1.4f }, { TEXT("PlasterCracked"), 1.7f }, { TEXT("BrickPainted"), 1.1f }, { TEXT("PlasterDamaged"), 0.8f } };
 	const FLinearColor Walls[] = { FLinearColor(0.85f, 0.72f, 0.5f), FLinearColor(1.f, 0.85f, 0.75f), FLinearColor(0.42f, 0.62f, 0.72f), FLinearColor(0.9f, 0.85f, 0.8f), FLinearColor(0.85f, 0.48f, 0.36f), FLinearColor(0.85f, 0.82f, 0.72f), FLinearColor(0.55f, 0.66f, 0.46f) };
 	for (int32 Index = 0; Index < Buildings.Num(); ++Index)
 	{
-		GullShapes::PaintBuilding(Buildings[Index], Sets[Index % UE_ARRAY_COUNT(Sets)], Walls[Index % UE_ARRAY_COUNT(Walls)], Index * 7.3f);
+		const auto& Wall = Sets[Index % UE_ARRAY_COUNT(Sets)];
+		GullShapes::PaintBuilding(Buildings[Index], Wall.Set, Walls[Index % UE_ARRAY_COUNT(Walls)] * Wall.Gain, Index * 7.3f);
 	}
 	GullShapes::Paint(PitchMarker, FLinearColor(1.f, 0.05f, 0.03f), 0.35f);
 

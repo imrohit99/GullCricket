@@ -26,7 +26,7 @@ namespace GullShapes
 	/** One plain colour. Glow above 0 makes it shine. */
 	UMaterialInstanceDynamic* Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color, float Glow = 0.f);
 
-	/** One of the sets in /Game/Textures, such as Grass005. A cube is wrapped without stretching. */
+	/** One of the sets in /Game/Textures, such as GrassCut. A cube is wrapped without stretching. */
 	UMaterialInstanceDynamic* PaintTextured(UStaticMeshComponent* Mesh, const TCHAR* TextureSet, const FLinearColor& Tint, float TileCm);
 
 	/** Walls with rows of windows. */

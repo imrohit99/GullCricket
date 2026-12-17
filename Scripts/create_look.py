@@ -2,7 +2,8 @@
 
 The downloaded files are not kept in the repo. docs/ASSETS.md lists where each one came from.
 Run it like create_assets.py, with GULL_RAW set to the folder holding the downloads:
-  ambientcg/<name>/*.jpg, polyhaven/<name>/*.gltf, models/*.obj, sounds/*.wav
+  ambientcg/<name>/*.jpg, megascans/<name>/*.jpg, polyhaven/<name>/*.gltf, models/*.obj, sounds/*.wav
+Add --materials-only to rebuild just the materials, or --megascans-only for the Quixel textures and the materials.
 It replaces what it made before, so do not run it after editing these assets by hand.
 """
 
@@ -29,21 +30,48 @@ def import_file(path, folder, name):
     return [str(p) for p in task.get_editor_property("imported_object_paths")]
 
 
+# Each Quixel folder name, and the short name its textures get in the game.
+MEGASCANS = {
+    "grass_cut_pjxmz0": "GrassCut",
+    "thai_packed_clay_road_teemddvk": "PackedClay",
+    "cobblestone_thzicgraw": "Cobblestone",
+    "brick_wall_worn_sexkaitb": "BrickWorn",
+    "brick_wall_thqjdc2g": "BrickPainted",
+    "cracked_wall_plaster_ti2ifacfw": "PlasterCracked",
+    "damaged_wall_plaster_ubhkefscw": "PlasterDamaged",
+}
+
+
+def import_texture(path, name, short, flip_green=False):
+    """short is D for colour, N for a normal map and R for roughness."""
+    made = import_file(path, "/Game/Textures", f"T_{name}_{short}")
+    if not made:
+        raise RuntimeError(f"could not import {path}")
+    texture = unreal.load_asset(made[0])
+    texture.set_editor_property("srgb", short == "D")
+    if short == "N":
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        texture.set_editor_property("flip_green_channel", flip_green)
+    elif short == "R":
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    assets.save_loaded_asset(texture)
+
+
 def import_textures():
     for folder in sorted(glob.glob(f"{RAW}/ambientcg/*")):
         name = os.path.basename(folder)
         for kind, short in (("Color", "D"), ("NormalDX", "N"), ("Roughness", "R")):
-            path = f"{folder}/{name}_1K-JPG_{kind}.jpg"
-            made = import_file(path, "/Game/Textures", f"T_{name}_{short}")
-            if not made:
-                raise RuntimeError(f"could not import {path}")
-            texture = unreal.load_asset(made[0])
-            texture.set_editor_property("srgb", kind == "Color")
-            if kind == "NormalDX":
-                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
-            elif kind == "Roughness":
-                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-            assets.save_loaded_asset(texture)
+            import_texture(f"{folder}/{name}_1K-JPG_{kind}.jpg", name, short)
+
+
+def import_megascans():
+    for folder, name in MEGASCANS.items():
+        for kind, short in (("BaseColor", "D"), ("Normal", "N"), ("Roughness", "R")):
+            found = glob.glob(f"{RAW}/megascans/{folder}/*_1K_{kind}.jpg")
+            if not found:
+                raise RuntimeError(f"{folder} has no {kind}")
+            # These normal maps have green pointing up, and Unreal expects it pointing down.
+            import_texture(found[0], name, short, flip_green=True)
 
 
 def import_models():
@@ -141,6 +169,7 @@ def box_uv(graph):
     graph.link(normal_ws, normal)
     size = graph.color("SizeCm", 100.0, 100.0, 100.0)
     tile = graph.scalar("TileCm", 200.0)
+    aspect = graph.scalar("Aspect", 1.0)
     plane = graph.custom(
         "float3 C = P * S.xyz / 100.0;\n"
         "float3 A = abs(N) * float3(S.y * S.z, S.x * S.z, S.x * S.y);\n"
@@ -148,7 +177,7 @@ def box_uv(graph):
         "if (A.z > 0.6) return C.xy;\n"
         "return A.x > A.y ? float2(C.y, -C.z) : float2(C.x, -C.z);",
         2, P=position, N=normal, S=size)
-    uv = graph.custom("return U / max(T, 1.0);", 2, U=plane, T=tile)
+    uv = graph.custom("return U / (max(T, 1.0) * float2(1.0, A));", 2, U=plane, T=tile, A=aspect)
     return plane, uv, normal, size
 
 
@@ -179,9 +208,9 @@ def make_building():
     """Plaster or brick walls with rows of windows, some of them lit."""
     graph = Graph("M_Building")
     plane, uv, normal, size = box_uv(graph)
-    diffuse = graph.texture("ColorMap", "T_Plaster007_D", uv, "D")
-    bump = graph.texture("NormalMap", "T_Plaster007_N", uv, "N")
-    rough = graph.texture("RoughMap", "T_Plaster007_R", uv, "R")
+    diffuse = graph.texture("ColorMap", "T_PlasterDamaged_D", uv, "D")
+    bump = graph.texture("NormalMap", "T_PlasterDamaged_N", uv, "N")
+    rough = graph.texture("RoughMap", "T_PlasterDamaged_R", uv, "R")
     tint = graph.color("Tint", 1.0, 1.0, 1.0)
     seed = graph.scalar("Seed", 0.0)
     # x: 1 in glass, y: 1 in a frame or sill, z: how brightly this window is lit.
@@ -278,10 +307,13 @@ def copy_mannequins():
 
 
 copy_mannequins()
-if "--materials-only" not in unreal.SystemLibrary.get_command_line():
-    import_textures()
-    import_models()
-    import_sounds()
+options = unreal.SystemLibrary.get_command_line()
+if "--materials-only" not in options:
+    import_megascans()
+    if "--megascans-only" not in options:
+        import_textures()
+        import_models()
+        import_sounds()
 make_surface()
 make_building()
 make_player()
