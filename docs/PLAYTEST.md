@@ -2,7 +2,7 @@
 
 Tested on 16 December 2026, on milestones 1 to 3: batting, fielding, a full match, and running.
 
-**Result:** seven bugs found and fixed. After the fixes, the full set of playtests ran again with no problems: 69 matches, 2,146 balls and about 4 hours 20 minutes of play. The 19 automated tests pass too.
+**Result:** seven bugs found and fixed. After the fixes, the full set of playtests ran again with no problems: 69 matches, 2,143 balls and about 4 hours 20 minutes of play. The 19 automated tests pass too.
 
 ## How it was tested
 
@@ -43,13 +43,13 @@ These situations came up in the final run:
 
 | Situation | Times |
 |---|---|
-| Free hits, including 7 that were followed by a wide or no-ball | 74 |
-| Balls faced by the last batter alone | 233 |
-| Innings that ended all out | 21 |
-| Matches decided by six runs or fewer with no balls left | 14 |
-| Ties | 2 |
-| Overthrows | 81 |
-| Out: bowled, caught, run out, stumped | 125, 74, 85, 24 |
+| Free hits, including 8 bowled as a wide or no-ball | 76 |
+| Balls faced by the last batter alone | 235 |
+| Innings that ended all out | 22 |
+| Matches decided by six runs or fewer with no balls left | 12 |
+| Ties | 1 |
+| Overthrows | 75 |
+| Out: bowled, caught, run out, stumped | 136, 74, 83, 18 |
 
 Two automated tests go further without the game running. One plays 120 matches with random house rules and random key presses. The other runs on every one of 3,000 balls.
 
@@ -61,7 +61,7 @@ Two automated tests go further without the game running. One plays 120 matches w
 | 2 | Below 20 frames a second, the bowler moved faster than the match, so the ball did not leave their hand. | 5 and 12 frames a second | The whole game slows down together. |
 | 3 | Tapping the hit key twice by accident started a run, and often a run out. | Reading the Masher results | Run calls are ignored for the first 0.2 seconds after a hit. |
 | 4 | With more than six overs in the house rules, a bowler could go over their limit. | Checking unusual rules | The limit rises when there are more overs than the bowlers could cover. |
-| 5 | After each hit, the keeper stood up in front of the camera and hid the pitch. | Watching the video | The keeper stays low and waits beside the stumps. |
+| 5 | After each hit, the keeper stood up in front of the camera and hid the pitch. | Watching the video | The keeper crouches and waits beside the stumps. They still cover a small part of the lower right. |
 | 6 | The batter ran with the bat floating by their shoulder. | Watching the video | They carry it low while running. |
 | 7 | One wild throw could follow another, so batters once ran six on one ball. | Reading the totals | Fielders throw more carefully after a wild throw. |
 
@@ -73,7 +73,7 @@ The playtester itself raised some false alarms while it was being built, such as
 
 - **No person has played it.** The key presses go in at the game's input, not through the keyboard or the window. How the timing feels needs a real player.
 - **There is no pause or quit key.** Use Cmd + Q to close the game. This belongs with the menu in milestone 4.
-- **Balance, for the tuning stage.** Fours are rare, at fewer than 2 in every 100 balls when the computer plays itself. The computer won 51 of the 69 matches, though many of those were played badly on purpose.
+- **Balance, for the tuning stage.** Fours are rare, at fewer than 2 in every 100 balls when the computer plays itself. The computer won 52 of the 69 matches, though many of those were played badly on purpose.
 
 ## Run it again
 

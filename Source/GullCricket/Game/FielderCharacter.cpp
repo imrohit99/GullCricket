@@ -9,7 +9,7 @@ namespace
 	/** A little faster than anyone runs in the simulation, so the body keeps up with it. */
 	constexpr float BodySpeed = 950.f;
 	constexpr float HipHeight = 88.f;
-	constexpr float CrouchDrop = 38.f;
+	constexpr float CrouchDrop = 58.f;
 }
 
 AFielderCharacter::AFielderCharacter()

@@ -131,7 +131,7 @@ void FFieldingTeam::CoverStumps(float StepSeconds)
 			continue;
 		}
 		// The camera is behind the batter, so the keeper waits beside the stumps and not in front of them.
-		const FVector Post = bKeeper ? FVector(-60.f, 75.f, 0.f) : FVector(GullBox::PitchLength + 45.f, 0.f, 0.f);
+		const FVector Post = bKeeper ? FVector(-60.f, 60.f, 0.f) : FVector(GullBox::PitchLength + 45.f, 0.f, 0.f);
 		Fielder.bRunning = !Fielder.Position.Equals(Post, 1.f);
 		Fielder.Position += (Post - Fielder.Position).GetClampedToMaxSize(Tuning.RunSpeed * StepSeconds);
 	}
