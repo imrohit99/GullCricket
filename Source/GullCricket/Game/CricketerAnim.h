@@ -84,6 +84,9 @@ private:
 	const UAnimSequence* Jog = nullptr;
 	float Time = 0.f;
 	float JogTime = 0.f;
+	/** Which side of the bat handle each hand holds, in radians. */
+	double RightRoll = 0.0;
+	double LeftRoll = 0.0;
 };
 
 /** Plays the idle and jog, then bends the body into cricket poses. */

@@ -56,6 +56,7 @@ public:
 	void RunTo(float X, bool bRunning);
 
 	void Wear(const FTeamKit& Kit);
+	const UCricketerBody* GetBody() const { return Body; }
 	void ShowAim(bool bShow);
 
 	/** Behind the batter for batting, or behind the bowler for bowling. */

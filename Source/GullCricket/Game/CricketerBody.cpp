@@ -232,3 +232,53 @@ float UCricketerBody::HeadHeight() const
 {
 	return GetSocketLocation(TEXT("Bip01-Head")).Z + 18.f;
 }
+
+TArray<FJointReading> UCricketerBody::ReadJoints() const
+{
+	TArray<FJointReading> Readings;
+	if (!GetSkeletalMeshAsset())
+	{
+		return Readings;
+	}
+	const FReferenceSkeleton& Skeleton = GetSkeletalMeshAsset()->GetRefSkeleton();
+	// Every limb bone runs along its own X, and elbows and knees are hinges about Z.
+	auto Read = [&](const FString& Upper, const FString& Lower, bool bHinge)
+	{
+		const int32 UpperIndex = Skeleton.FindBoneIndex(FName(*Upper));
+		const int32 LowerIndex = Skeleton.FindBoneIndex(FName(*Lower));
+		if (UpperIndex == INDEX_NONE || LowerIndex == INDEX_NONE)
+		{
+			return;
+		}
+		const FQuat Now = GetBoneQuaternion(FName(*Upper)).Inverse() * GetBoneQuaternion(FName(*Lower));
+		const FQuat Standing = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, UpperIndex).GetRotation().Inverse()
+			* FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, LowerIndex).GetRotation();
+		FJointReading& Reading = Readings.AddDefaulted_GetRef();
+		Reading.Joint = FName(*Lower);
+		const FQuat Change = bHinge ? Now : Standing.Inverse() * Now;
+		const FVector Along = Change.RotateVector(FVector::ForwardVector);
+		FQuat Swing;
+		FQuat Twist;
+		Change.ToSwingTwist(FVector::ForwardVector, Swing, Twist);
+		Reading.Twist = FMath::RadiansToDegrees(FMath::UnwindRadians(2.0 * FMath::Atan2(Twist.X, Twist.W)));
+		if (bHinge)
+		{
+			Reading.Bend = FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X));
+			Reading.Sideways = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Along.Z, -1.0, 1.0)));
+		}
+		else
+		{
+			Reading.Bend = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Along.X, -1.0, 1.0)));
+		}
+	};
+	for (const TCHAR* Side : { TEXT("R"), TEXT("L") })
+	{
+		const FString Prefix = FString::Printf(TEXT("Bip01-%s-"), Side);
+		Read(Prefix + TEXT("UpperArm"), Prefix + TEXT("Forearm"), true);
+		Read(Prefix + TEXT("Forearm"), Prefix + TEXT("Hand"), false);
+		Read(Prefix + TEXT("Thigh"), Prefix + TEXT("Calf"), true);
+		Read(Prefix + TEXT("Calf"), Prefix + TEXT("Foot"), false);
+	}
+	Read(TEXT("Bip01-Spine2"), TEXT("Bip01-Head"), false);
+	return Readings;
+}

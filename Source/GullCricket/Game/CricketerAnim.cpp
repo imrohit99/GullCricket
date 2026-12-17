@@ -64,6 +64,7 @@ namespace
 	/** The names of one side of the body. */
 	struct FSide
 	{
+		const TCHAR* Clavicle;
 		const TCHAR* Thigh;
 		const TCHAR* Calf;
 		const TCHAR* Foot;
@@ -79,11 +80,19 @@ namespace
 			return FString::Printf(TEXT("Bip01-%s-Finger%d%s"), Sign > 0.0 ? TEXT("R") : TEXT("L"), Index, Joint == 0 ? TEXT("") : Joint == 1 ? TEXT("1") : TEXT("2"));
 		}
 	};
-	const FSide RightSide = { TEXT("Bip01-R-Thigh"), TEXT("Bip01-R-Calf"), TEXT("Bip01-R-Foot"), TEXT("Bip01-R-UpperArm"), TEXT("Bip01-R-Forearm"), TEXT("Bip01-R-Hand"), 1.0 };
-	const FSide LeftSide = { TEXT("Bip01-L-Thigh"), TEXT("Bip01-L-Calf"), TEXT("Bip01-L-Foot"), TEXT("Bip01-L-UpperArm"), TEXT("Bip01-L-Forearm"), TEXT("Bip01-L-Hand"), -1.0 };
+	const FSide RightSide = { TEXT("Bip01-R-Clavicle"), TEXT("Bip01-R-Thigh"), TEXT("Bip01-R-Calf"), TEXT("Bip01-R-Foot"), TEXT("Bip01-R-UpperArm"), TEXT("Bip01-R-Forearm"), TEXT("Bip01-R-Hand"), 1.0 };
+	const FSide LeftSide = { TEXT("Bip01-L-Clavicle"), TEXT("Bip01-L-Thigh"), TEXT("Bip01-L-Calf"), TEXT("Bip01-L-Foot"), TEXT("Bip01-L-UpperArm"), TEXT("Bip01-L-Forearm"), TEXT("Bip01-L-Hand"), -1.0 };
+	/** As far as joints go, in radians. Elbows and knees are kept to one direction by KeepHinge. */
+	constexpr double MostFold = 2.6;
+	constexpr double MostWristBend = 1.1;
+	constexpr double MostWristTurn = 0.6;
+	constexpr double MostAnkleTurn = 0.45;
+	constexpr double MostLookTurn = 1.35;
+
 	const TCHAR* const PelvisBone = TEXT("Bip01-Pelvis");
 	const TCHAR* const NeckBone = TEXT("Bip01-Neck");
 	const TCHAR* const HeadBone = TEXT("Bip01-Head");
+	const TCHAR* const ChestBone = TEXT("Bip01-Spine2");
 
 	/** Editing of one evaluated pose, in the mesh's own space. */
 	class FBody
@@ -125,7 +134,7 @@ namespace
 			}
 		}
 
-		/** Bends a limb so its end reaches a point. The end keeps its own rotation. */
+		/** Bends a limb so its end reaches a point. The end keeps its place on the limb, as a relaxed hand or foot does. */
 		void Reach(const TCHAR* Root, const TCHAR* Joint, const TCHAR* End, const FVector& Target, const FVector& BendTowards, float Weight)
 		{
 			const FCompactPoseBoneIndex RootBone = Find(Root);
@@ -138,12 +147,56 @@ namespace
 			FTransform A = Get(RootBone);
 			FTransform B = Get(JointBone);
 			FTransform C = Get(EndBone);
-			const FVector Goal = FMath::Lerp(C.GetLocation(), Target, FMath::Min(Weight, 1.f));
+			const FQuat Relaxed = B.GetRotation().Inverse() * C.GetRotation();
+			FVector Goal = FMath::Lerp(C.GetLocation(), Target, FMath::Min(Weight, 1.f));
+			// An elbow or knee folds to about 150 degrees and no further, so nothing comes closer than that allows.
+			const double UpperLength = FVector::Dist(A.GetLocation(), B.GetLocation());
+			const double LowerLength = FVector::Dist(B.GetLocation(), C.GetLocation());
+			const double Closest = FMath::Sqrt(FMath::Square(UpperLength) + FMath::Square(LowerLength) - 2.0 * UpperLength * LowerLength * FMath::Cos(PI - MostFold));
+			const FVector Out = Goal - A.GetLocation();
+			Goal = A.GetLocation() + Out.GetSafeNormal() * FMath::Max(Out.Size(), Closest);
 			const FVector Bend = (A.GetLocation() + Goal) * 0.5 + BendTowards;
 			AnimationCore::SolveTwoBoneIK(A, B, C, Bend, Goal, false, 1.0, 1.0);
+			KeepHinge(A, B, C);
+			C.SetRotation((B.GetRotation() * Relaxed).GetNormalized());
 			Set(RootBone, A);
 			Set(JointBone, B);
 			Set(EndBone, C);
+		}
+
+		/**
+		 * Elbows and knees only bend about their own Z, with the bones along X. The solver above puts the joints in the right places
+		 * but ignores that, so roll the upper bone until its hinge faces the bend, as a real shoulder or hip does.
+		 */
+		static void KeepHinge(FTransform& Upper, FTransform& Lower, const FTransform& End)
+		{
+			const FVector UpperLine = (Lower.GetLocation() - Upper.GetLocation()).GetSafeNormal();
+			const FVector LowerLine = (End.GetLocation() - Lower.GetLocation()).GetSafeNormal();
+			const FVector Bend = UpperLine ^ LowerLine;
+			// A straight limb has no bend to face.
+			const double Sharp = FMath::SmoothStep(0.05, 0.25, Bend.Size());
+			if (Sharp > 0.0)
+			{
+				const FVector Hinge = Upper.GetRotation().GetAxisZ();
+				const FVector Wanted = Bend.GetSafeNormal();
+				const double Roll = FMath::Atan2((Hinge ^ Wanted) | UpperLine, Hinge | Wanted);
+				Upper.SetRotation((FQuat(UpperLine, Roll * Sharp) * Upper.GetRotation()).GetNormalized());
+			}
+			Lower.SetRotation((FQuat::FindBetweenNormals(Upper.GetRotation().GetAxisX(), LowerLine) * Upper.GetRotation()).GetNormalized());
+		}
+
+		/** Lets the shoulder blade follow the hand, which is how an arm reaches high or far. */
+		void Shrug(const FSide& Side, const FVector& Target, float Weight)
+		{
+			const FVector Root = Place(Side.Clavicle);
+			const FVector Now = (Place(Side.UpperArm) - Root).GetSafeNormal();
+			const FVector Towards = (Target - Root).GetSafeNormal();
+			FVector Axis;
+			float Angle = 0.f;
+			FQuat::FindBetweenNormals(Now, Towards).ToAxisAndAngle(Axis, Angle);
+			// Shoulders lift and come forwards much further than they drop.
+			const float Share = Towards.Z > Now.Z ? 0.24f : 0.1f;
+			Turn(Side.Clavicle, FQuat(Axis, FMath::Min(Angle * Share, FMath::DegreesToRadians(22.f)) * FMath::Clamp(Weight, 0.f, 1.f)));
 		}
 
 		/** Which way the hand points: along the fingers, from the little finger to the index, and out of the palm. */
@@ -176,27 +229,123 @@ namespace
 			Turn(Side.Finger(0, 2), Degrees(Axis, 35.f * Amount));
 		}
 
-		/** Closes a hand round a handle at this point. The index finger is on the side nearer the blade, as on any bat or hammer. */
-		void Grip(const FSide& Side, const FVector& Point, const FVector& TowardsBlade, const FVector& Elbow, float Weight)
+		/** How far a hand is bent and turned from lying straight along its forearm, in radians. */
+		void WristStrain(const FSide& Side, const FQuat& Forearm, const FQuat& Hand, double& OutBend, double& OutTurn) const
+		{
+			const FQuat Standing = ReferenceRotation(Side.LowerArm).Inverse() * ReferenceRotation(Side.Hand);
+			const FQuat Change = Forearm.Inverse() * Hand * Standing.Inverse();
+			FQuat Swing;
+			FQuat Twist;
+			Change.ToSwingTwist(FVector::ForwardVector, Swing, Twist);
+			OutBend = FMath::Acos(FMath::Clamp(Change.RotateVector(FVector::ForwardVector).X, -1.0, 1.0));
+			OutTurn = FMath::UnwindRadians(2.0 * FMath::Atan2(Twist.X, Twist.W));
+		}
+
+		/**
+		 * Closes a hand round a handle at this point. The index finger is on the side nearer the blade, as on any bat or hammer.
+		 * A hand can hold a handle from any side, so this picks the side that is easiest on the wrist. Roll remembers it between frames.
+		 */
+		void Grip(const FSide& Side, const FVector& Point, const FVector& TowardsBlade, const FVector& Elbow, float Weight, double& Roll)
 		{
 			if (Weight <= 0.f)
 			{
 				return;
 			}
-			// The fingers wrap round from the side the arm comes from.
-			const FVector Shoulder = Place(Side.UpperArm);
-			FVector WantFingers = Point - Shoulder;
-			WantFingers = (WantFingers - TowardsBlade * (WantFingers | TowardsBlade)).GetSafeNormal();
-			const FVector WantPalm = (WantFingers ^ TowardsBlade) * Side.Sign;
-			Reach(Side.UpperArm, Side.LowerArm, Side.Hand, Point - WantFingers * 7.5 - WantPalm * 2.6, Elbow, Weight);
-
+			const FTransform A = Get(Find(Side.UpperArm));
+			const FTransform B = Get(Find(Side.LowerArm));
+			const FTransform C = Get(Find(Side.Hand));
 			FVector Fingers;
 			FVector Across;
 			FVector Palm;
 			HandAxes(Side, Fingers, Across, Palm);
-			const FQuat Now = FRotationMatrix::MakeFromXY(Fingers, Across).ToQuat();
-			const FQuat Wanted = FRotationMatrix::MakeFromXY(WantFingers, TowardsBlade).ToQuat();
-			Turn(Side.Hand, FQuat::Slerp(FQuat::Identity, Wanted * Now.Inverse(), FMath::Min(Weight, 1.f)));
+			const FQuat HandShape = FRotationMatrix::MakeFromXY(Fingers, Across).ToQuat().Inverse() * C.GetRotation();
+
+			// Start from fingers pointing away from the shoulder.
+			FVector Away = Point - A.GetLocation();
+			Away = (Away - TowardsBlade * (Away | TowardsBlade)).GetSafeNormal();
+			auto Place = [&](double Angle, FVector& OutWrist)
+			{
+				const FVector Along = FQuat(TowardsBlade, Angle).RotateVector(Away);
+				OutWrist = Point - Along * 7.5 - (Along ^ TowardsBlade) * Side.Sign * 2.6;
+				return FRotationMatrix::MakeFromXY(Along, TowardsBlade).ToQuat() * HandShape;
+			};
+			auto Strain = [&](double Angle)
+			{
+				FVector Wrist;
+				const FQuat Hand = Place(Angle, Wrist);
+				FTransform Upper = A;
+				FTransform Lower = B;
+				FTransform End = C;
+				AnimationCore::SolveTwoBoneIK(Upper, Lower, End, (A.GetLocation() + Wrist) * 0.5 + Elbow, Wrist, false, 1.0, 1.0);
+				KeepHinge(Upper, Lower, End);
+				double Bend = 0.0;
+				double Turn = 0.0;
+				WristStrain(Side, Lower.GetRotation(), Hand, Bend, Turn);
+				const double Missed = FVector::Dist(End.GetLocation(), Wrist);
+				return FMath::Square(Bend / 0.9) + FMath::Square(Turn / 1.5) + Missed * 0.1 + FMath::Square(FMath::UnwindRadians(Angle - Roll) / 0.6);
+			};
+			double Best = Roll;
+			double Least = Strain(Best);
+			for (double Step = 0.5; Step > 0.02; Step *= 0.5)
+			{
+				for (const double Try : { Best - Step, Best + Step })
+				{
+					const double Cost = Strain(Try);
+					if (Cost < Least)
+					{
+						Least = Cost;
+						Best = Try;
+					}
+				}
+			}
+			Roll = FMath::UnwindRadians(Best);
+
+			FVector Wrist;
+			const FQuat Hand = Place(Roll, Wrist);
+			Reach(Side.UpperArm, Side.LowerArm, Side.Hand, Wrist, Elbow, Weight);
+			FTransform Held = Get(Find(Side.Hand));
+			Held.SetRotation(FQuat::Slerp(Held.GetRotation(), Hand, FMath::Min(Weight, 1.f)));
+			Set(Find(Side.Hand), Held);
+		}
+
+		/** Turning the palm happens along the whole forearm, and a wrist only bends so far. */
+		void EaseWrist(const FSide& Side)
+		{
+			const FCompactPoseBoneIndex Arm = Find(Side.LowerArm);
+			const FCompactPoseBoneIndex Wrist = Find(Side.Hand);
+			FTransform Hand = Get(Wrist);
+			FTransform Forearm = Get(Arm);
+			double Bend = 0.0;
+			double Turn = 0.0;
+			WristStrain(Side, Forearm.GetRotation(), Hand.GetRotation(), Bend, Turn);
+			Forearm.SetRotation((Forearm.GetRotation() * FQuat(FVector::ForwardVector, FMath::Clamp(Turn * 0.65, -1.4, 1.4))).GetNormalized());
+			WristStrain(Side, Forearm.GetRotation(), Hand.GetRotation(), Bend, Turn);
+			const double Allowed = FMath::Min(Bend > 0.0 ? MostWristBend / Bend : 1.0, FMath::Abs(Turn) > 0.0 ? MostWristTurn / FMath::Abs(Turn) : 1.0);
+			if (Allowed < 1.0)
+			{
+				const FQuat Straight = Forearm.GetRotation() * ReferenceRotation(Side.LowerArm).Inverse() * ReferenceRotation(Side.Hand);
+				Hand.SetRotation(FQuat::Slerp(Straight, Hand.GetRotation(), Allowed));
+			}
+			Set(Arm, Forearm);
+			Set(Wrist, Hand);
+		}
+
+		/** Turns a planted foot out just enough to spare the ankle. */
+		void EaseAnkle(const FSide& Side)
+		{
+			const FCompactPoseBoneIndex Ankle = Find(Side.Foot);
+			const FQuat Shin = Get(Find(Side.Calf)).GetRotation();
+			FTransform Foot = Get(Ankle);
+			const FQuat Standing = ReferenceRotation(Side.Calf).Inverse() * ReferenceRotation(Side.Foot);
+			FQuat Swing;
+			FQuat Twist;
+			(Shin.Inverse() * Foot.GetRotation() * Standing.Inverse()).ToSwingTwist(FVector::ForwardVector, Swing, Twist);
+			const double Turned = FMath::UnwindRadians(2.0 * FMath::Atan2(Twist.X, Twist.W));
+			const double Excess = Turned - FMath::Clamp(Turned, -MostAnkleTurn, MostAnkleTurn);
+			// The shin points down, so turning about it is turning the other way about up.
+			const double Sense = Shin.GetAxisX().Z < 0.0 ? 1.0 : -1.0;
+			Foot.SetRotation((FQuat(Up, Excess * Sense) * Foot.GetRotation()).GetNormalized());
+			Set(Ankle, Foot);
 		}
 
 		void Finish()
@@ -305,12 +454,14 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	{
 		for (const FFootPlan& Foot : Feet)
 		{
-			const FVector Knee = Front * 60.0 + Right * (Foot.Side.Sign * Pose.KneesOut);
+			// Knees point between the feet and the hips.
+			const FVector Knee = Degrees(Up, -Pose.HipTurn * 0.5f).RotateVector(Front * 60.0 + Right * (Foot.Side.Sign * Pose.KneesOut));
 			Body.Reach(Foot.Side.Thigh, Foot.Side.Calf, Foot.Side.Foot, Foot.Planned.GetLocation(), Knee, Pose.Planted);
 			const FCompactPoseBoneIndex Ankle = Body.Find(Foot.Side.Foot);
 			FTransform Flat = Body.Get(Ankle);
 			Flat.SetRotation(FQuat::Slerp(Flat.GetRotation(), Foot.Planned.GetRotation(), FMath::Min(Pose.Planted, 1.f)));
 			Body.Set(Ankle, Flat);
+			Body.EaseAnkle(Foot.Side);
 		}
 	}
 
@@ -329,15 +480,20 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	if (Pose.Look > 0.f)
 	{
 		const FVector LocalFace = Body.ReferenceRotation(HeadBone).UnrotateVector(Front);
-		for (const TPair<const TCHAR*, float>& Part : { TPair<const TCHAR*, float>(NeckBone, 0.5f), TPair<const TCHAR*, float>(HeadBone, 1.f) })
+		const FCompactPoseBoneIndex HeadIndex = Body.Find(HeadBone);
+		const FVector ChestFront = Body.Get(Body.Find(ChestBone)).GetRotation().RotateVector(Body.ReferenceRotation(ChestBone).UnrotateVector(Front));
+		const FVector Target = (Pose.LookAt - Body.Get(HeadIndex).GetLocation()).GetSafeNormal();
+		FVector TurnAxis;
+		float TurnAngle = 0.f;
+		FQuat::FindBetweenNormals(ChestFront, Target).ToAxisAndAngle(TurnAxis, TurnAngle);
+		const FVector Wanted = FQuat(TurnAxis, FMath::Min<double>(TurnAngle, MostLookTurn)).RotateVector(ChestFront);
+		for (const TPair<const TCHAR*, float>& Part : { TPair<const TCHAR*, float>(NeckBone, 0.45f), TPair<const TCHAR*, float>(HeadBone, 1.f) })
 		{
-			const FTransform Head = Body.Get(Body.Find(HeadBone));
-			const FVector Face = Head.GetRotation().RotateVector(LocalFace);
-			const FVector Wanted = (Pose.LookAt - Head.GetLocation()).GetSafeNormal();
+			const FVector Face = Body.Get(HeadIndex).GetRotation().RotateVector(LocalFace);
 			FVector Axis;
 			float Angle = 0.f;
 			FQuat::FindBetweenNormals(Face, Wanted).ToAxisAndAngle(Axis, Angle);
-			Body.Turn(Part.Key, FQuat(Axis, FMath::Min(Angle * Part.Value, 1.15f) * Pose.Look));
+			Body.Turn(Part.Key, FQuat(Axis, Angle * Part.Value * Pose.Look));
 		}
 	}
 
@@ -348,10 +504,14 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 		const FVector Direction = Ahead * FMath::Sin(Angle) - Up * FMath::Cos(Angle) + Sideways * 0.1;
 		Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Shoulder + Direction.GetSafeNormal() * 54.5, Sideways * 30.0, Pose.ArmStraight);
 	}
+	Body.Shrug(RightSide, Pose.RightHand, FMath::Max(Pose.RightReach, Pose.RightGrip));
+	Body.Shrug(LeftSide, Pose.LeftHand, FMath::Max(Pose.LeftReach, Pose.LeftGrip));
 	Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Pose.RightHand, Pose.RightElbow, Pose.RightReach);
 	Body.Reach(LeftSide.UpperArm, LeftSide.LowerArm, LeftSide.Hand, Pose.LeftHand, Pose.LeftElbow, Pose.LeftReach);
-	Body.Grip(RightSide, Pose.RightHand, Pose.GripAxis, Pose.RightElbow, Pose.RightGrip);
-	Body.Grip(LeftSide, Pose.LeftHand, Pose.GripAxis, Pose.LeftElbow, Pose.LeftGrip);
+	Body.Grip(RightSide, Pose.RightHand, Pose.GripAxis, Pose.RightElbow, Pose.RightGrip, RightRoll);
+	Body.Grip(LeftSide, Pose.LeftHand, Pose.GripAxis, Pose.LeftElbow, Pose.LeftGrip, LeftRoll);
+	Body.EaseWrist(RightSide);
+	Body.EaseWrist(LeftSide);
 	Body.Curl(RightSide, FMath::Max(Pose.RightCurl, Pose.RightGrip * 0.95f));
 	Body.Curl(LeftSide, FMath::Max(Pose.LeftCurl, Pose.LeftGrip * 0.95f));
 	Body.Finish();

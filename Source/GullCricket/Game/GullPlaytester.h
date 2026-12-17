@@ -64,6 +64,7 @@ private:
 	void CheckBallScored(const FInningsState& Before, const FInningsState& After);
 	void CheckScreen();
 	void CheckPlaces();
+	void CheckJoints();
 	void Expect(bool bOk, const FString& Problem);
 	void NoteFinish();
 	void Finish();
@@ -104,4 +105,7 @@ private:
 	float ClockLimit = 0.f;
 	TMap<FString, int32> Problems;
 	TMap<FString, int32> Seen;
+
+	/** The furthest each joint has gone, as who, joint and direction. */
+	TMap<FString, float> JointExtremes;
 };

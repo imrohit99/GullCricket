@@ -26,6 +26,18 @@ struct GULLCRICKET_API FTeamKit
 	static FTeamKit Computer();
 };
 
+/** How far a joint is from where it sits when the body stands straight, in degrees. */
+struct GULLCRICKET_API FJointReading
+{
+	FName Joint;
+	/** How far it bends, the way that joint is meant to. Below 0 is backwards. */
+	float Bend = 0.f;
+	/** How far it bends in a direction that joint cannot. */
+	float Sideways = 0.f;
+	/** How far it turns about its own length. */
+	float Twist = 0.f;
+};
+
 /** One of the Rocketbox people dressed as a cricketer, with a cap or helmet and, for batters, a bat. */
 UCLASS()
 class GULLCRICKET_API UCricketerBody : public USkeletalMeshComponent
@@ -55,6 +67,9 @@ public:
 	FVector ToBody(const FVector& World) const { return GetComponentTransform().InverseTransformPosition(World); }
 	FVector RightHandLocation() const;
 	float HeadHeight() const;
+
+	/** Every elbow, wrist, knee and ankle, and the neck, as they are on screen now. */
+	TArray<FJointReading> ReadJoints() const;
 
 private:
 	/** Fixes a part to a bone, offset from the joint as the body stands unposed. */

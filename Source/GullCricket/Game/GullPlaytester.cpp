@@ -5,6 +5,7 @@
 #include "Game/BowlerCharacter.h"
 #include "Misc/Crc.h"
 #include "Game/BoxArena.h"
+#include "Game/CricketerBody.h"
 #include "Game/BoxCricketGameMode.h"
 #include "Game/CricketBall.h"
 #include "Game/FielderCharacter.h"
@@ -513,6 +514,7 @@ void AGullPlaytester::Check(float DeltaSeconds)
 	}
 	CheckScreen();
 	CheckPlaces();
+	CheckJoints();
 }
 
 void AGullPlaytester::CheckInnings(const FInningsState& Innings, const TCHAR* Name)
@@ -676,6 +678,45 @@ void AGullPlaytester::CheckPlaces()
 	}
 }
 
+void AGullPlaytester::CheckJoints()
+{
+	auto CheckBody = [&](const TCHAR* Who, const UCricketerBody* Body)
+	{
+		for (const FJointReading& Reading : Body ? Body->ReadJoints() : TArray<FJointReading>())
+		{
+			const FString Name = FString::Printf(TEXT("%s %s"), Who, *Reading.Joint.ToString().RightChop(6));
+			auto Note = [&](const TCHAR* Way, float Value)
+			{
+				float& Most = JointExtremes.FindOrAdd(Name + Way, 0.f);
+				Most = FMath::Max(Most, Value);
+			};
+			Note(TEXT(" bend"), Reading.Bend);
+			Note(TEXT(" back"), -Reading.Bend);
+			Note(TEXT(" side"), FMath::Abs(Reading.Sideways));
+			Note(TEXT(" twist"), FMath::Abs(Reading.Twist));
+
+			// A little more than CricketerAnim allows, for two poses blending.
+			const FString Joint = Reading.Joint.ToString();
+			const bool bHinge = Joint.EndsWith(TEXT("Forearm")) || Joint.EndsWith(TEXT("Calf"));
+			const float MostBend = bHinge ? 155.f : Joint.EndsWith(TEXT("Hand")) ? 70.f : Joint.EndsWith(TEXT("Foot")) ? 60.f : 85.f;
+			const float MostTwist = bHinge ? 90.f : Joint.EndsWith(TEXT("Hand")) ? 45.f : Joint.EndsWith(TEXT("Foot")) ? 40.f : 85.f;
+			Expect(Reading.Bend > -8.f && Reading.Bend < MostBend, FString::Printf(TEXT("%s bends too far"), *Name));
+			Expect(FMath::Abs(Reading.Sideways) < 15.f, FString::Printf(TEXT("%s bends sideways"), *Name));
+			Expect(FMath::Abs(Reading.Twist) < MostTwist, FString::Printf(TEXT("%s twists too far"), *Name));
+		}
+	};
+	CheckBody(TEXT("batter"), Game->Batter->GetBody());
+	CheckBody(TEXT("bowler"), Game->Bowler->GetBody());
+	CheckBody(TEXT("partner"), Game->Partner->GetBody());
+	for (const AFielderCharacter* Fielder : Game->Fielders)
+	{
+		if (Fielder)
+		{
+			CheckBody(Fielder->IsCrouching() ? TEXT("keeper") : TEXT("fielder"), Fielder->GetBody());
+		}
+	}
+}
+
 void AGullPlaytester::NoteFinish()
 {
 	const ABoxCricketGameState& State = Game->State();
@@ -717,6 +758,13 @@ void AGullPlaytester::Finish()
 		}
 	}
 	UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST SEEN [%s] %s"), *StyleName, *Things);
+	FString Joints;
+	JointExtremes.KeySort(TLess<FString>());
+	for (const TPair<FString, float>& Pair : JointExtremes)
+	{
+		Joints += FString::Printf(TEXT("%s %.0f; "), *Pair.Key, Pair.Value);
+	}
+	UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST JOINTS [%s] %s"), *StyleName, *Joints);
 	for (const TPair<FString, int32>& Pair : Problems)
 	{
 		UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST COUNT [%s] %s: %d frames"), *StyleName, *Pair.Key, Pair.Value);
