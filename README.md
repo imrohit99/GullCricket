@@ -1,18 +1,33 @@
 # GullCricket
 
-A minimal Unreal Engine 5.9 C++ project for macOS on Apple silicon.
+A box cricket game for macOS on Apple silicon, made with Unreal Engine 5.9. The design and milestones are in [docs/BASELINE.md](docs/BASELINE.md).
 
-- `GullCricket.uproject`: project file. Open it with Unreal Editor.
-- `Source/`: C++ code. The main module is `Source/GullCricket`.
-- `Config/`: project settings.
-- `Content/`: assets. Binary assets are stored with Git LFS.
+## Play
+
+Double-click `Play.command`, or run it from the project folder:
+
+```bash
+./Play.command
+```
+
+You can also open `GullCricket.uproject` in Unreal Editor and press Play.
+
+| Control | Keyboard and mouse | Controller |
+|---|---|---|
+| Aim | WASD or arrow keys | Left stick |
+| Hit along the ground | Space or left click | A |
+| Lofted hit | Shift + Space, or right click | B |
+| Restart | R | Y |
+
+The red spot shows where the ball will pitch. Press hit just before the ball reaches you.
 
 ## Requirements
 
 - Unreal Engine 5.9, installed through the Epic Games Launcher
 - Xcode 26.1.1. Epic says Xcode 26.4 is not compatible with Unreal.
+- Git LFS, for the files in `Content`
 
-## Build from the command line
+## Build
 
 This assumes the launcher's default install location. Change `UE` if yours differs.
 

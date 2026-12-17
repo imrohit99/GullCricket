@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestone 1 is in progress.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestone 1 is built and ready to play.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 
@@ -111,36 +111,32 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 
 | C++ class | Job |
 |---|---|
-| `UHouseRulesAsset`, `FHouseRules` | Every rule and number above, editable without code |
+| `FHouseRules`, `UHouseRulesAsset` | Every rule and number above, editable without code |
 | `FDeliveryEvent`, `FDeliveryResult` | What happened on a ball, and what it was worth |
 | `FBoxCricketRules` | Turns events into a result. Uses no world, actors or graphics |
 | `FInningsState`, `FMatchState` | Score, wickets, overs, strike, target and player figures |
+| `FBallFlight` | Gravity, drag, bounce, spin, nets and stumps |
+| `FDeliveryPlanner` | Chooses the computer's line, length, pace and spin |
+| `FBattingModel` | Judges timing and works out where the ball goes off the bat |
+| `FDeliverySim` | Plays one ball from release to dead, so tests can play whole overs |
 | `ABoxCricketGameMode` | Runs the match flow |
 | `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
-| `ACricketBall`, `UBallFlightComponent` | Ball flight, bounce, spin and contact events |
-| `ANetZone` | A net panel that knows its type |
-| `ABatterPawn`, `UBattingComponent` | Shot input, timing and bat contact |
-| `ABowlerCharacter`, `UDeliveryPlanner` | Chooses line, length, pace and spin |
-| `AFielderCharacter`, `AFielderAIController` | Chasing, catching and throwing |
+| `ABoxArena`, `ACricketBall`, `ABowlerCharacter` | What you see: the box, the ball and the bowler |
+| `ABatterPawn` | Camera, controls and the batter's swing |
+| `UScoreboardWidget` | Score, messages and control hints |
 
-| Blueprint or asset | Job |
-|---|---|
-| `BP_BoxArena` | Box layout, nets, lights and materials |
-| `BP_Ball`, `BP_Batter`, `BP_Bowler`, `BP_Fielder` | Meshes, animation, sound and effects |
-| `WBP_Scoreboard`, `WBP_Result` | Score display and messages |
-| `DA_HouseRules_Default` | The default rules in this document |
-| `IA_*`, `IMC_Batting` | Enhanced Input actions and keys |
+Milestone 1 uses simple shapes built in C++, with no Blueprints yet. `Scripts/create_assets.py` makes the two materials, the default house rules and the level. Blueprints come in when real characters, animation and sound replace the shapes. Fielders and their AI arrive in milestone 2.
 
 ### Ball flight
 
-A fast ball at 25 m/s moves about 42 cm in one frame at 60 frames a second, which is several times its own width. It could pass through the bat or stumps between frames. `UBallFlightComponent` will move it in fixed steps of 1/240 second and sweep each step for hits.
+A fast ball at 25 m/s moves about 42 cm in one frame at 60 frames a second, which is several times its own width. It could pass through the bat or stumps between frames. `FBallFlight` moves it in fixed steps of 1/240 second and checks the exact point where its path crosses the stumps.
 
-The bowling marker and the fielders will use the same code to predict where the ball goes, so predictions match the real flight.
+The bowling marker uses the same code to predict where the ball goes, so it matches the real flight. Fielders will too.
 
 ### Batting
 
 - **Aim:** WASD or the left stick picks the direction.
-- **Play:** one button for a ground shot, another for a lofted shot.
+- **Play:** Space for a ground shot, or Shift + Space for a lofted shot. The left and right mouse buttons, or A and B on a controller, do the same.
 - **Timing:** within 40 ms is perfect, 90 ms is good, and 150 ms is an edge. Beyond that is a miss. These are starting values to tune by playing.
 
 ## Milestones
@@ -203,6 +199,8 @@ Measured on the empty default level at 1920 × 1200, with the frame cap off and 
 | After | 13.8 ms | 73 |
 
 The slowest 5% of frames still took 22 ms or more. These were single runs, and the real game will be heavier, so we will measure again at each milestone.
+
+Milestone 1, measured at 1920 × 1200 on simple shapes: a median of 8.1 ms a frame (about 123 a second) with the cap off, and a steady 60 with it on.
 
 ## Dependencies
 

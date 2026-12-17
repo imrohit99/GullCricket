@@ -1,0 +1,91 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "BatterPawn.generated.h"
+
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+class UStaticMeshComponent;
+struct FInputActionValue;
+
+DECLARE_DELEGATE_TwoParams(FOnSwing, const FVector2D& /*Aim*/, bool /*bLofted*/);
+DECLARE_DELEGATE(FOnRestart);
+
+/** The player: the camera behind the stumps, a placeholder batter, and the controls. */
+UCLASS()
+class GULLCRICKET_API ABatterPawn : public APawn
+{
+	GENERATED_BODY()
+
+public:
+	ABatterPawn();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void PawnClientRestart() override;
+
+	/** Plays the swing. The bat reaches the ball after LeadSeconds. */
+	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
+	void ResetStance();
+
+	FVector2D GetAim() const { return Aim; }
+
+	FOnSwing OnSwing;
+	FOnRestart OnRestart;
+
+private:
+	void CreateControls();
+	void HandleAim(const FInputActionValue& Value);
+	void HandleAimReleased();
+	void HandlePlay();
+	void HandlePlayLofted();
+	void HandleLoftHeld(const FInputActionValue& Value);
+	void HandleRestart();
+
+	/** Reads the aim and loft keys now, so they count even when pressed in the same frame as the hit key. */
+	void ReadHeldControls();
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TArray<TObjectPtr<UStaticMeshComponent>> Body;
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<USceneComponent> Hands;
+
+	/** Points along the turf to show where the shot is aimed. */
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<USceneComponent> AimPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<UStaticMeshComponent> AimArrow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> Controls;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AimAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PlayAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PlayLoftedAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> LoftAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> RestartAction;
+
+	FVector2D Aim = FVector2D::ZeroVector;
+	bool bLoftHeld = false;
+	float SwingTime = -1.f;
+	float SwingLead = 0.12f;
+	float SwingYaw = 0.f;
+	bool bSwingLofted = false;
+};

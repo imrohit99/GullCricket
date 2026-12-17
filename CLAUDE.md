@@ -18,9 +18,25 @@ UE="/Users/Shared/Epic Games/UE_5.9"
 
 # Open the project in Unreal Editor
 open -a "$UE/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/GullCricket.uproject"
+
+# Play in a window
+./Play.command
+
+# Run the tests without graphics. Look for "Test Completed" lines.
+"$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/GullCricket.uproject" -ExecCmds="Automation RunTests GullCricket;Quit" -unattended -nullrhi -nosplash -nosound -stdout
 ```
 
+`gull.AutoBat 2` in the console makes the game bat by itself, which helps when checking a change on screen. `3` does the same through real key presses.
+
 Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Applications/Xcode_26.1.1.app`, next to a newer Xcode, and has Apple's Metal Toolchain installed. If `xcodebuild -version` shows another version, run `export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer` before building.
+
+## Where things go
+
+- `Source/GullCricket/Rules`: scoring and match state. Keep it free of worlds, actors and graphics.
+- `Source/GullCricket/Flight`: ball flight, batting, bowling and one-ball simulation. The same limit applies.
+- `Source/GullCricket/Game`: actors, match flow and the scoreboard.
+- `Source/GullCricket/Tests`: automation tests. Add one for every rule or flight change.
+- `Scripts/create_assets.py`: rebuilds the materials, default rules and level. It overwrites them, so do not run it after editing those by hand.
 
 ## Unreal MCP
 
