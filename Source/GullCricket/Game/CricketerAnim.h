@@ -21,6 +21,8 @@ struct GULLCRICKET_API FCricketerPose
 	FVector Hips = FVector::ZeroVector;
 	/** Turns the hips to the left, which takes the whole body with them. */
 	float HipTurn = 0.f;
+	/** Degrees the hips tip forwards, taking the whole back with them. Lean then curves the back on top of that. */
+	float HipLean = 0.f;
 
 	/** How firmly the feet stay where they are put. 0 leaves them to the animation. */
 	float Planted = 0.f;

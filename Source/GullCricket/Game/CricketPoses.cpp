@@ -44,13 +44,15 @@ FTransform FBatting::BatTransform() const
 namespace
 {
 	/**
-	 * One moment of a cover drive, fitted to slow-motion video from the side and from the front. docs/POSES.md says how.
+	 * One moment of a cover drive, fitted to eight drives filmed from four directions. docs/POSES.md says how.
 	 */
 	struct FDriveKey
 	{
 		/** Seconds from meeting the ball. */
 		float At;
 		FVector Hips;
+		/** The hips tip forwards, and Lean bends the back on top of that. */
+		float HipLean;
 		float HipTurn;
 		float Lean;
 		float Twist;
@@ -76,31 +78,28 @@ namespace
 	const FVector AtBat(75.f, 85.f, 20.f);
 
 	const FDriveKey Drive[] = {
-		// Waiting: feet apart, knees soft, and the bat held up behind.
-		{ -0.883f, FVector(-31.f, -20.f, -10.f), 5.f, 36.f, -8.f, 6.f, FVector(-16.f, 5.f, 0.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 107.f), FVector(-0.87f, 0.22f, 0.45f), FVector(0.20f, 0.95f, 0.20f), FVector(33.f, 7.f, -22.f), FVector(-35.f, 6.f, 19.f), AtBowler },
-		{ -0.749f, FVector(-27.f, -19.f, -11.f), 4.f, 38.f, -10.f, 9.f, FVector(-8.f, 5.f, 2.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 108.f), FVector(-0.87f, 0.18f, 0.46f), FVector(0.20f, 0.95f, 0.20f), FVector(31.f, 10.f, -23.f), FVector(-34.f, 4.f, 21.f), AtBowler },
-		// The front foot goes, as the bat starts up.
-		{ -0.616f, FVector(-21.f, -17.f, -14.f), 2.f, 40.f, -11.f, 12.f, FVector(8.f, 5.f, 5.f), -8.f, 7.f, FVector(-53.f, 0.f, 0.f), 2.f, 0.f, FVector(-38.f, 46.f, 109.f), FVector(-0.82f, 0.10f, 0.57f), FVector(0.20f, 0.95f, 0.20f), FVector(23.f, 10.f, -31.f), FVector(-27.f, -1.f, 29.f), AtBowler },
-		{ -0.483f, FVector(-15.f, -14.f, -16.f), 2.f, 41.f, -14.f, 13.f, FVector(26.f, 9.f, 8.f), -22.f, 23.f, FVector(-54.f, 0.f, 0.f), 5.f, 0.f, FVector(-36.f, 47.f, 111.f), FVector(-0.71f, 0.00f, 0.70f), FVector(0.20f, 0.95f, 0.20f), FVector(15.f, 5.f, -37.f), FVector(-19.f, -6.f, 35.f), AtPitch },
-		// The bat at its highest, with the back elbow up.
-		{ -0.349f, FVector(-7.f, -12.f, -16.f), 12.f, 49.f, -24.f, 9.f, FVector(33.f, 9.f, 5.f), -20.f, 39.f, FVector(-55.f, 0.f, 0.f), 8.f, 0.f, FVector(-34.f, 29.f, 100.f), FVector(-0.51f, -0.05f, 0.86f), FVector(0.20f, 0.95f, 0.20f), FVector(7.f, -7.f, -39.f), FVector(-8.f, 19.f, 34.f), AtPitch },
-		// The long stride lands. The head is over the front knee and the back is low.
-		{ -0.216f, FVector(7.f, -17.f, -22.f), 22.f, 50.f, -39.f, -2.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-48.f, 0.f, 0.f), 12.f, 0.f, FVector(-21.f, 48.f, 96.f), FVector(-0.34f, -0.05f, 0.94f), FVector(0.25f, 0.95f, 0.20f), FVector(1.f, -12.f, -38.f), FVector(-17.f, -0.f, 36.f), AtPitch },
-		{ -0.136f, FVector(12.f, -16.f, -21.f), 27.f, 56.f, -38.f, -7.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-42.f, 0.f, 0.f), 16.f, 6.f, FVector(-14.f, 30.f, 77.f), FVector(-0.44f, 0.00f, 0.90f), FVector(0.30f, 0.90f, 0.20f), FVector(12.f, -17.f, -34.f), FVector(-12.f, 28.f, 26.f), AtBat },
-		{ -0.083f, FVector(16.f, -16.f, -19.f), 34.f, 54.f, -36.f, -20.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-36.f, 0.f, 0.f), 20.f, 15.f, FVector(-1.f, 30.f, 68.f), FVector(-0.56f, 0.05f, 0.83f), FVector(0.40f, 0.85f, 0.30f), FVector(29.f, 1.f, -27.f), FVector(-14.f, 32.f, 19.f), AtBat },
-		// Hands lead the bat down.
-		{ -0.043f, FVector(20.f, -19.f, -22.f), 37.f, 50.f, -38.f, -27.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(-32.f, 0.f, 0.f), 24.f, 23.f, FVector(10.f, 56.f, 78.f), FVector(-0.69f, 0.10f, 0.72f), FVector(0.50f, 0.75f, 0.50f), FVector(32.f, 1.f, -24.f), FVector(-39.f, 9.f, 1.f), AtBat },
-		// Meeting the ball under the eyes, with the front elbow high and the back foot dragging up.
-		{ -0.003f, FVector(26.f, -10.f, -12.f), 50.f, 39.f, -6.f, -55.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(-6.f, 0.f, 0.f), 34.f, 30.f, FVector(49.f, 45.f, 83.f), FVector(-0.43f, 0.05f, -0.90f), FVector(0.80f, 0.60f, -0.20f), FVector(35.f, -20.f, -2.f), FVector(-4.f, -25.f, -31.f), AtBat },
-		{ 0.024f, FVector(31.f, -12.f, -17.f), 56.f, 27.f, 7.f, -55.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(7.f, 0.f, 0.f), 42.f, 33.f, FVector(68.f, 50.f, 104.f), FVector(0.29f, -0.02f, -0.96f), FVector(0.90f, 0.40f, 0.25f), FVector(36.f, -17.f, 5.f), FVector(16.f, -24.f, -28.f), AtBat },
-		{ 0.051f, FVector(33.f, -13.f, -15.f), 52.f, 22.f, 20.f, -59.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(12.f, 0.f, 0.f), 50.f, 34.f, FVector(72.f, 49.f, 117.f), FVector(0.56f, -0.06f, -0.83f), FVector(0.80f, 0.30f, 0.60f), FVector(31.f, -20.f, 16.f), FVector(23.f, -24.f, -22.f), AtBat },
-		{ 0.104f, FVector(35.f, -12.f, -14.f), 54.f, 18.f, 28.f, -61.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(13.f, 0.f, 0.f), 54.f, 34.f, FVector(74.f, 47.f, 125.f), FVector(0.67f, -0.08f, -0.73f), FVector(0.70f, 0.25f, 0.70f), FVector(29.f, -23.f, 15.f), FVector(25.f, -23.f, -21.f), AtBat },
-		// A checked finish: hands high, and the face of the bat shown to the bowler.
-		{ 0.184f, FVector(37.f, -12.f, -12.f), 52.f, 21.f, 33.f, -59.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(15.f, 0.f, 0.f), 58.f, 34.f, FVector(74.f, 45.f, 134.f), FVector(0.74f, -0.10f, -0.67f), FVector(0.65f, 0.20f, 0.75f), FVector(20.f, -18.f, 29.f), FVector(25.f, -21.f, -22.f), AtBat },
-		{ 0.264f, FVector(39.f, -12.f, -10.f), 50.f, 22.f, 38.f, -54.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(17.f, 0.f, 0.f), 64.f, 34.f, FVector(74.f, 43.f, 141.f), FVector(0.72f, -0.10f, -0.68f), FVector(0.65f, 0.20f, 0.75f), FVector(12.f, -16.f, 35.f), FVector(27.f, -20.f, -22.f), FVector(170.f, 130.f, 20.f) },
-		{ 0.371f, FVector(42.f, -13.f, -10.f), 49.f, 19.f, 41.f, -48.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(21.f, 0.f, 0.f), 70.f, 34.f, FVector(74.f, 40.f, 151.f), FVector(0.68f, -0.10f, -0.72f), FVector(0.65f, 0.20f, 0.70f), FVector(10.f, -20.f, 33.f), FVector(30.f, -14.f, -22.f), FVector(900.f, 700.f, 60.f) },
-		// Holding it, with the back foot up on its toe.
-		{ 0.504f, FVector(45.f, -14.f, -8.f), 46.f, 16.f, 40.f, -43.f, FVector(40.f, 9.f, 0.f), 0.f, 46.f, FVector(24.f, 0.f, 0.f), 72.f, 34.f, FVector(75.f, 35.f, 156.f), FVector(0.60f, -0.08f, -0.80f), FVector(0.70f, 0.20f, 0.60f), FVector(-34.f, 21.f, 0.f), FVector(30.f, -13.f, -23.f), FVector(900.f, 700.f, 60.f) },
+		// Waiting: knees soft, hips back, hands by the back pocket, and the bat held up behind.
+		{ -0.883f, FVector(-40.f, -19.f, -8.f), 26.f, 48.f, 20.f, -11.f, 15.f, FVector(-21.f, -15.f, 0.f), 0.f, 10.f, FVector(-51.f, 0.f, 0.f), 0.f, 0.f, FVector(-33.f, 10.f, 95.f), FVector(-0.48f, 0.59f, 0.65f), FVector(0.55f, 0.75f, -0.30f), FVector(17.f, -20.f, -30.f), FVector(-12.f, 37.f, 8.f), AtBowler },
+		// The front toe comes up, as the bat rises.
+		{ -0.550f, FVector(-33.f, -17.f, -9.f), 29.f, 42.f, 23.f, 1.f, 13.f, FVector(-8.f, -9.f, 3.f), -6.f, 14.f, FVector(-51.f, 0.f, 0.f), 0.f, 0.f, FVector(-24.f, 19.f, 96.f), FVector(-0.36f, 0.37f, 0.86f), FVector(0.40f, 0.88f, -0.20f), FVector(15.f, -17.f, -33.f), FVector(-18.f, 33.f, 13.f), AtBowler },
+		// The stride, with the bat at its highest and the toe still up.
+		{ -0.360f, FVector(-34.f, -17.f, -12.f), 33.f, 39.f, 24.f, 13.f, 13.f, FVector(0.f, -7.f, 8.f), -18.f, 24.f, FVector(-51.f, 0.f, 0.f), 2.f, 0.f, FVector(-26.f, 20.f, 91.f), FVector(-0.15f, 0.29f, 0.95f), FVector(0.30f, 0.95f, -0.25f), FVector(10.f, -20.f, -33.f), FVector(-31.f, -23.f, 11.f), AtPitch },
+		{ -0.190f, FVector(-24.f, -10.f, -15.f), 32.f, 38.f, 26.f, 18.f, 3.f, FVector(12.f, 2.f, 3.f), -16.f, 36.f, FVector(-51.f, 0.f, 0.f), 6.f, 0.f, FVector(-5.f, 25.f, 75.f), FVector(-0.43f, 0.16f, 0.89f), FVector(0.30f, 0.93f, 0.00f), FVector(30.f, -15.f, -22.f), FVector(-36.f, -18.f, 2.f), AtPitch },
+		// The front foot is flat, and the hands lead the bat down.
+		{ -0.070f, FVector(-20.f, -10.f, -14.f), 32.f, 52.f, 28.f, 9.f, -18.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 14.f, 10.f, FVector(32.f, 30.f, 76.f), FVector(-0.99f, 0.08f, 0.14f), FVector(0.10f, 0.90f, -0.30f), FVector(38.f, -4.f, 12.f), FVector(-18.f, -28.f, -22.f), AtBat },
+		// Meeting the ball under the eyes, over the front knee.
+		{ 0.000f, FVector(-15.f, -11.f, -14.f), 31.f, 54.f, 27.f, 19.f, -37.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 24.f, 20.f, FVector(48.f, 32.f, 91.f), FVector(-0.33f, 0.11f, -0.94f), FVector(0.79f, 0.60f, -0.20f), FVector(14.f, 20.f, 31.f), FVector(-6.f, -21.f, -34.f), AtBat },
+		{ 0.060f, FVector(-10.f, -13.f, -14.f), 31.f, 52.f, 28.f, 18.f, -42.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 30.f, 26.f, FVector(52.f, 31.f, 94.f), FVector(0.09f, 0.07f, -0.99f), FVector(0.93f, 0.36f, 0.10f), FVector(20.f, 9.f, 34.f), FVector(5.f, -38.f, -11.f), AtBat },
+		// The front elbow leads the hands up to the face, with the bat hanging down.
+		{ 0.150f, FVector(-4.f, -12.f, -17.f), 28.f, 61.f, 22.f, 17.f, -53.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 36.f, 30.f, FVector(60.f, 33.f, 109.f), FVector(0.31f, -0.02f, -0.95f), FVector(0.94f, 0.20f, 0.30f), FVector(13.f, 2.f, 38.f), FVector(15.f, -26.f, -27.f), AtBat },
+		// A checked finish, held, with both feet still where they landed.
+		{ 0.350f, FVector(-1.f, -10.f, -17.f), 30.f, 72.f, 23.f, -13.f, -32.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 40.f, 32.f, FVector(52.f, 39.f, 117.f), FVector(0.38f, -0.08f, -0.92f), FVector(0.92f, 0.15f, 0.40f), FVector(-18.f, 16.f, 32.f), FVector(13.f, -26.f, -27.f), AtBat },
+		{ 0.650f, FVector(1.f, -10.f, -15.f), 27.f, 72.f, 23.f, -11.f, -32.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 42.f, 32.f, FVector(52.f, 39.f, 123.f), FVector(0.34f, -0.04f, -0.94f), FVector(0.92f, 0.15f, 0.40f), FVector(-18.f, 16.f, 32.f), FVector(13.f, -26.f, -27.f), FVector(900.f, 700.f, 60.f) },
+		// Then up out of it: the bat drops down across the front pad, the back foot comes through, and the batter stands and watches.
+		{ 0.950f, FVector(6.f, -7.f, -9.f), 18.f, 52.f, 14.f, 0.f, -10.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-45.f, 0.f, 3.f), 40.f, 32.f, FVector(44.f, 28.f, 123.f), FVector(0.15f, 0.50f, -0.85f), FVector(0.95f, -0.10f, 0.15f), FVector(34.f, -16.f, 14.f), FVector(8.f, -24.f, -28.f), FVector(900.f, 700.f, 60.f) },
+		{ 1.250f, FVector(13.f, -3.f, -6.f), 11.f, 46.f, 10.f, -2.f, -4.f, FVector(12.f, 2.f, 0.f), 0.f, 38.f, FVector(-29.f, 0.f, 5.f), 30.f, 26.f, FVector(32.f, 23.f, 113.f), FVector(0.15f, 0.90f, -0.40f), FVector(0.95f, -0.10f, 0.15f), FVector(34.f, -16.f, -8.f), FVector(-6.f, -26.f, -26.f), FVector(900.f, 700.f, 60.f) },
+		{ 1.600f, FVector(17.f, -2.f, -5.f), 8.f, 40.f, 8.f, -2.f, 0.f, FVector(12.f, 2.f, 0.f), 0.f, 36.f, FVector(-15.f, 0.f, 1.f), 12.f, 18.f, FVector(20.f, 22.f, 101.f), FVector(0.20f, 0.85f, -0.50f), FVector(0.95f, -0.15f, 0.10f), FVector(34.f, -14.f, -14.f), FVector(-18.f, -24.f, -24.f), FVector(900.f, 700.f, 60.f) },
+		{ 2.100f, FVector(19.f, -1.f, -4.f), 7.f, 36.f, 8.f, 0.f, 0.f, FVector(12.f, 2.f, 0.f), 0.f, 34.f, FVector(-11.f, 0.f, 0.f), 0.f, 14.f, FVector(16.f, 21.f, 94.f), FVector(0.25f, 0.60f, -0.76f), FVector(0.95f, -0.15f, 0.20f), FVector(34.f, -14.f, -16.f), FVector(-22.f, -22.f, -24.f), FVector(900.f, 700.f, 60.f) },
 	};
 	/** The aim of the drive that was measured, in degrees off straight. */
 	constexpr float CoverAngle = 38.f;
@@ -112,6 +111,7 @@ namespace
 		FBatting Key;
 		Key.Body = Planted();
 		Key.Body.Hips = From.Hips;
+		Key.Body.HipLean = From.HipLean;
 		Key.Body.HipTurn = From.HipTurn;
 		Key.Body.Lean = From.Lean;
 		Key.Body.Twist = From.Twist;
@@ -133,6 +133,37 @@ namespace
 		return Key;
 	}
 
+	/**
+	 * Passes smoothly through B and C on the way from A to D, without stopping at each key or going past it.
+	 * The gaps are the seconds between neighbours.
+	 */
+	double Through(double A, double B, double C, double D, float GapBefore, float Gap, float GapAfter, float Alpha)
+	{
+		const double Slope = (C - B) / Gap;
+		auto Meet = [](double One, double Other) { return One * Other > 0.0 ? 2.0 * One * Other / (One + Other) : 0.0; };
+		const double Start = GapBefore > 0.f ? Meet((B - A) / GapBefore, Slope) : 0.0;
+		const double End = GapAfter > 0.f ? Meet(Slope, (D - C) / GapAfter) : 0.0;
+		return FMath::CubicInterp(B, Start * Gap, C, End * Gap, static_cast<double>(Alpha));
+	}
+
+	FVector Through(const FVector& A, const FVector& B, const FVector& C, const FVector& D, float GapBefore, float Gap, float GapAfter, float Alpha)
+	{
+		return FVector(
+			Through(A.X, B.X, C.X, D.X, GapBefore, Gap, GapAfter, Alpha),
+			Through(A.Y, B.Y, C.Y, D.Y, GapBefore, Gap, GapAfter, Alpha),
+			Through(A.Z, B.Z, C.Z, D.Z, GapBefore, Gap, GapAfter, Alpha));
+	}
+
+	/** Steps, leans and stretches towards the line of the ball, each doing part of it. The hands come back in afterwards. */
+	FBatting Stretch(FBatting Key, float At, float Reach)
+	{
+		const float Out = Reach * Ease(-0.5f, -0.12f, At);
+		Key.Body.LeftFoot.Y += Out * 0.6f;
+		Key.Body.Hips.Y += Out * 0.4f;
+		Key.Hands.Y += Out * (1.f - 0.6f * Ease(0.65f, 1.3f, At));
+		return Key;
+	}
+
 	FBatting DriveAt(float At)
 	{
 		int32 Next = 1;
@@ -142,13 +173,37 @@ namespace
 		}
 		const FDriveKey& A = Drive[Next - 1];
 		const FDriveKey& B = Drive[Next];
-		return FBatting::Blend(FromKey(A), FromKey(B), (At - A.At) / (B.At - A.At));
+		const FDriveKey& Before = Drive[FMath::Max(Next - 2, 0)];
+		const FDriveKey& After = Drive[FMath::Min<int32>(Next + 1, UE_ARRAY_COUNT(Drive) - 1)];
+		const float Alpha = FMath::Clamp((At - A.At) / (B.At - A.At), 0.f, 1.f);
+
+		FDriveKey Now = B;
+		auto Curve = [&](auto FDriveKey::* Part) { Now.*Part = Through(Before.*Part, A.*Part, B.*Part, After.*Part, A.At - Before.At, B.At - A.At, After.At - B.At, Alpha); };
+		Curve(&FDriveKey::Hips);
+		Curve(&FDriveKey::HipLean);
+		Curve(&FDriveKey::HipTurn);
+		Curve(&FDriveKey::Lean);
+		Curve(&FDriveKey::Twist);
+		Curve(&FDriveKey::Tilt);
+		Curve(&FDriveKey::FrontFoot);
+		Curve(&FDriveKey::FrontHeel);
+		Curve(&FDriveKey::FrontTurn);
+		Curve(&FDriveKey::BackFoot);
+		Curve(&FDriveKey::BackHeel);
+		Curve(&FDriveKey::BackTurn);
+		Curve(&FDriveKey::Hands);
+		Curve(&FDriveKey::Blade);
+		Curve(&FDriveKey::Face);
+		Curve(&FDriveKey::FrontElbow);
+		Curve(&FDriveKey::BackElbow);
+		Curve(&FDriveKey::LookAt);
+		return FromKey(Now);
 	}
 
 	/** Turns the swing after contact towards where the shot is aimed. */
 	void Aim(FBatting& Key, float Degrees)
 	{
-		const FVector Middle(38.f, -5.f, 0.f);
+		const FVector Middle(12.f, -5.f, 0.f);
 		Key.Hands = Middle + TurnAbout(Key.Hands - Middle, Degrees);
 		Key.Blade = TurnAbout(Key.Blade, Degrees);
 		Key.Face = TurnAbout(Key.Face, Degrees);
@@ -162,7 +217,8 @@ namespace
 	{
 		FBatting Key = DriveAt(0.25f);
 		const FVector Line = TurnAbout(FVector(1.f, 0.f, 0.f), Angle * 0.6f);
-		Key.Body.Hips = FVector(38.f, -8.f, -8.f);
+		Key.Body.Hips = FVector(4.f, -8.f, -8.f);
+		Key.Body.HipLean = 6.f;
 		Key.Body.HipTurn = 46.f - Angle * 0.25f;
 		Key.Body.Twist = 30.f - Angle * 0.25f;
 		Key.Body.Lean = 4.f;
@@ -170,7 +226,7 @@ namespace
 		Key.Body.LookAt = Line * 900.f + FVector(0.f, 0.f, 320.f);
 		Key.Body.LeftElbow = FVector(34.f, 12.f, 16.f);
 		Key.Body.RightElbow = FVector(-6.f, 34.f, -4.f);
-		Key.Hands = FVector(48.f, 20.f, 158.f) + Line * 8.f;
+		Key.Hands = FVector(16.f, 20.f, 158.f) + Line * 8.f;
 		Key.Blade = FVector(-0.45f, -0.72f, -0.1f).GetSafeNormal();
 		Key.Face = FVector(0.5f, -0.5f, 0.7f).GetSafeNormal();
 		return Key;
@@ -182,21 +238,31 @@ FBatting CricketPoses::BattingStance()
 	return FromKey(Drive[0]);
 }
 
-FBatting CricketPoses::GettingReady(float TimeToBall)
+float CricketPoses::ReachFor(float BallFromFeet)
 {
-	return DriveAt(FMath::Clamp(-TimeToBall, Drive[0].At, SwingStart));
+	// The bat in the drive below comes down this far from the feet.
+	constexpr float BatLine = 37.f;
+	return FMath::Clamp(BallFromFeet - BatLine, -10.f, 36.f);
 }
 
-FBatting CricketPoses::Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted)
+FBatting CricketPoses::GettingReady(float TimeToBall, float Reach)
+{
+	const float At = FMath::Clamp(-TimeToBall, Drive[0].At, SwingStart);
+	return Stretch(DriveAt(At), At, Reach);
+}
+
+FBatting CricketPoses::Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted, float Reach)
 {
 	if (Time < Lead)
 	{
 		const float Alpha = Time / Lead;
-		return FBatting::Blend(From, DriveAt(FMath::Lerp(SwingStart, 0.f, Alpha)), Ease(0.f, 0.4f, Alpha));
+		const float At = FMath::Lerp(SwingStart, 0.f, Alpha);
+		return FBatting::Blend(From, Stretch(DriveAt(At), At, Reach), Ease(0.f, 0.4f, Alpha));
 	}
 	const float After = Time - Lead;
 	FBatting Key = DriveAt(After);
 	Aim(Key, (Angle - CoverAngle) * 0.6f * Ease(0.f, 0.1f, After));
+	Key = Stretch(Key, After, Reach);
 	return bLofted ? FBatting::Blend(Key, LoftedFinish(Angle), Ease(0.06f, 0.3f, After)) : Key;
 }
 

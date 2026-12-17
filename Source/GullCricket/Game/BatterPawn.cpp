@@ -228,8 +228,19 @@ void ABatterPawn::RunTo(float X, bool bRunning)
 	BodyRoot->SetRelativeLocation(FVector(X, StanceFeet.Y, 0.f));
 }
 
+void ABatterPawn::SetTimeToBall(float Seconds, float Line)
+{
+	TimeToBall = Seconds;
+	// Make up your mind while the ball is still coming, and do not change it.
+	if (SwingTime < 0.f && Seconds > 0.2f && Seconds < 1.f)
+	{
+		Reach = CricketPoses::ReachFor(Line - StanceFeet.Y);
+	}
+}
+
 void ABatterPawn::ResetStance()
 {
+	Reach = 0.f;
 	SwingTime = -1.f;
 	TimeToBall = 10.f;
 	ReadyFor = 1.f;
@@ -277,11 +288,11 @@ void ABatterPawn::Tick(float DeltaSeconds)
 		Body->HoldBat(ShotLoop < WaitSeconds ? Lifted : CricketPoses::Shot(Lifted, ShotLoop - WaitSeconds, SwingLead, CVarShot.GetValueOnGameThread(), false), 0.f, true);
 		return;
 	}
-	const CricketPoses::FBatting Ready = CricketPoses::GettingReady(ReadyFor);
+	const CricketPoses::FBatting Ready = CricketPoses::GettingReady(ReadyFor, Reach);
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
-		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted), 0.f, true);
+		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted, Reach), 0.f, true);
 		return;
 	}
 	// Straight after the ball, or once it has gone by, settle back without a jump.

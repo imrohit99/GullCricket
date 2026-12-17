@@ -48,8 +48,8 @@ public:
 
 	/** Plays the swing. The bat reaches the ball after LeadSeconds. */
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
-	/** Strides out and lifts the bat in time for the ball. Give a long time when no ball is coming. */
-	void SetTimeToBall(float Seconds) { TimeToBall = Seconds; }
+	/** Strides out and lifts the bat in time for the ball, towards its line. Give a long time when no ball is coming. */
+	void SetTimeToBall(float Seconds, float Line);
 	void ResetStance();
 	bool IsAtHome() const;
 
@@ -113,6 +113,8 @@ private:
 	float TimeToBall = 10.f;
 	/** What the body is ready for, which follows TimeToBall smoothly. */
 	float ReadyFor = 1.f;
+	/** How far to lean out to the line of this ball, in centimetres. */
+	float Reach = 0.f;
 	float ShotLoop = 0.f;
 	bool bRunningNow = false;
 	float LastX = 0.f;

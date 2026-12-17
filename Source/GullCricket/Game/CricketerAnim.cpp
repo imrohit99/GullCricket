@@ -12,6 +12,7 @@ FCricketerPose FCricketerPose::Blend(const FCricketerPose& A, const FCricketerPo
 	Out.Run = FMath::Lerp(A.Run, B.Run, T);
 	Out.Hips = FMath::Lerp(A.Hips, B.Hips, T);
 	Out.HipTurn = FMath::Lerp(A.HipTurn, B.HipTurn, T);
+	Out.HipLean = FMath::Lerp(A.HipLean, B.HipLean, T);
 	Out.Planted = FMath::Lerp(A.Planted, B.Planted, T);
 	Out.RightFoot = FMath::Lerp(A.RightFoot, B.RightFoot, T);
 	Out.LeftFoot = FMath::Lerp(A.LeftFoot, B.LeftFoot, T);
@@ -451,7 +452,7 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	const FCompactPoseBoneIndex Pelvis = Body.Find(PelvisBone);
 	FTransform Hips = Body.Get(Pelvis);
 	Hips.AddToTranslation(Pose.Hips);
-	Hips.SetRotation(Degrees(Up, -Pose.HipTurn) * Hips.GetRotation());
+	Hips.SetRotation(Degrees(Up, -Pose.HipTurn) * Degrees(Right, Pose.HipLean) * Hips.GetRotation());
 	Body.Set(Pelvis, Hips);
 	if (Pose.Planted > 0.f)
 	{

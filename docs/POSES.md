@@ -38,7 +38,11 @@ The drive is in the style of Virat Kohli's. It was fitted to slow-motion video f
 5. Read the bat's angle and the lift of the heels by eye, because Vision does not see them.
 6. Write each still as one line of the `Drive` table, timed from contact.
 
-What makes it look like him: a long front stride, the head over the front knee, a low back, a high front elbow at contact, the back foot dragging up behind, and a checked finish with the face of the bat shown to the bowler.
+It was then refitted to 99 stills from 8 drives, seen from the bowler's end, mid-off, side-on and in the nets. One body was fitted to all of them at the same nine moments, so no single clip decides the shot. The recovery after the hold was set by eye from the same stills.
+
+What makes it look like him: hips back and hands close to the body in the stance, the front toe up in the stride, the head over the front knee, a high front elbow, and a finish held with the bat hanging down and its face to the bowler. Then the batter stands up and the back foot comes through.
+
+`HipLean` tips the hips, and `Lean` curves the back on top of that. `ReachFor` moves the step, hips and hands towards the line of the ball.
 
 `GettingReady` plays the stride and backlift in time with the ball, and `Shot` plays the rest when the player hits. The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.
 
