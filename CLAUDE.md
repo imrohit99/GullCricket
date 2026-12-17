@@ -2,6 +2,10 @@
 
 StarterGame is a C++ project for Unreal Engine 5.9 on macOS (Apple silicon). It has one runtime module, `StarterGame`, in `Source/StarterGame`.
 
+The game is box cricket. The design, rules and milestones are in `docs/BASELINE.md`. Its status line says whether the user has approved it. Do not write gameplay code before they do.
+
+Rendering is tuned for a fanless M4 MacBook Air with 16 GB. Keep Lumen, Nanite, virtual shadow maps and ray tracing off unless the user asks.
+
 ## Build and run
 
 Run these from the project root. They assume the engine is at the path below, so check it exists first.

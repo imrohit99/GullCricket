@@ -1,0 +1,216 @@
+# Box cricket: baseline proposal
+
+Status: proposed on 16 December 2026, waiting for approval. No gameplay code has been written.
+
+The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
+
+## Decisions needed
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Who plays? | One player against the computer. Two players on one Mac can come later. |
+| 2 | Which camera? | Behind the batter, slightly raised, so you can judge line and length. |
+| 3 | Bat only, or bowl too? | Bat only in the first playable version, then add bowling. |
+| 4 | What happens when a batter is out? | They leave, as in normal cricket. The alternative is batting in pairs and losing 5 runs per wicket. |
+| 5 | What is the game called? | Pick a name now. Renaming the `StarterGame` project gets harder as code and assets grow. |
+
+The house rules below also have defaults you can change. They will be settings, so changing one later is cheap.
+
+## What box cricket usually looks like
+
+Box cricket has no governing body or single rulebook, so venues set their own rules. These are the common patterns in the guides listed under [Sources](#sources).
+
+| Topic | Common practice |
+|---|---|
+| Box size | About 80 × 40 ft to 120 × 60 ft, with netting on the sides and roof |
+| Teams | 6 to 8 a side |
+| Innings | 5 to 10 overs, with 6 often given as the most common |
+| Bowling limit | 1 or 2 overs per bowler |
+| Side net | 1 or 2 fixed runs, or only the runs the batters complete |
+| Net behind the bowler | 4 along the ground, 6 on the full |
+| Net behind the keeper | Often 1 run, sometimes nothing |
+| Roof | Dead ball or out |
+| Catch off a net | Usually not out |
+| One-bounce, one-hand catch | Allowed at some venues |
+| LBW | Usually not given |
+| Last batter | Often carries on alone |
+| Wides and no-balls | 1 run and bowled again, sometimes with a free hit after a no-ball |
+| Tie | One-over eliminator |
+
+Indoor cricket is a separate sport with official rules. It has 8 a side and 16 overs, batters play in pairs, and each dismissal costs 5 runs.
+
+## Proposed rules
+
+### Format
+
+- 6 a side, 6 overs an innings, 6 legal balls an over, 1 over per bowler.
+- The box is 30 m long, 15 m wide and 6 m high. The stumps are 18 m apart, shorter than a full 20.12 m pitch. The size and pitch length are our choice and can be tuned.
+- The ball behaves like a tennis ball.
+
+### Runs
+
+| Ball off the bat | Runs | Ball still live? |
+|---|---|---|
+| Hits a side net | 1 | Yes |
+| Hits the net behind the bowler after bouncing | 4 | No |
+| Hits the net behind the bowler on the full | 6 | No |
+| Hits the net behind the keeper | 1 | Yes |
+| Hits the roof | 0 | No |
+
+- Touching any net counts as a bounce. A shot that hits a side net and then the net behind the bowler scores 4, not 6.
+- Only the best net score counts for each ball. Net scores are not added together.
+- Nets score only off the bat. A wide or a bye that reaches a net earns nothing extra.
+- Once running is added, completed runs are added to a side-net or keeper-net score.
+
+### Getting out
+
+- **On from the start:** bowled and caught. Run out and stumped join when running and the keeper are added.
+- **Off by default:** LBW, catches off a net, one-bounce catches, and out for hitting the roof.
+- **Last batter stands:** the last batter bats alone and always keeps the strike, so an innings ends at 6 wickets.
+
+### Extras and results
+
+- Wides and no-balls cost 1 run and are bowled again. The ball after a no-ball is a free hit.
+- On a no-ball or free hit, the batter can only be run out.
+- An innings ends when the overs run out, the side is all out, or the target is passed.
+- A tie goes to a one-over eliminator.
+
+## Match logic
+
+### Flow
+
+```text
+Toss -> InningsStart -> OverStart -> DeliverySetup -> RunUp -> BallLive -> BallDead
+                            ^              ^                                  |
+                            |              +------ next ball, same over ------+
+                            +------------- over finished ---------------------+
+                                                                              |
+                        InningsBreak, Eliminator or MatchEnd <- innings over -+
+```
+
+### How one ball is scored
+
+1. While the ball is live, the world only reports facts: hit the bat, bounced, hit a side net, was caught, broke the stumps. Each fact is saved in order with a time.
+2. When the ball is dead, the rules engine reads the list and the house rules, and returns one result: runs, extras, dismissal, and whether the ball counts.
+3. The match state applies that result to the score, the strike, the over and the player figures.
+
+The same list always gives the same score. That makes rules easy to test, and a wrong decision easy to replay from the log.
+
+### Order of checks
+
+1. Wide or no-ball
+2. Dismissal, with no-ball and free-hit protection applied
+3. Net score, only if the ball came off the bat and nobody was caught
+4. Completed runs
+5. Change of strike, for an odd number of runs and again at the end of an over
+6. End of over, innings or match
+
+## Code structure
+
+C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation, sound and layout.
+
+| C++ class | Job |
+|---|---|
+| `UHouseRules` (data asset) | Every rule and number above, editable without code |
+| `FDeliveryEvent`, `FDeliveryResult` | What happened on a ball, and what it was worth |
+| `FBoxCricketRules` | Turns events into a result. Uses no world, actors or graphics |
+| `FInningsState`, `FMatchState` | Score, wickets, overs, strike, target and player figures |
+| `ABoxCricketGameMode` | Runs the match flow |
+| `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
+| `ACricketBall`, `UBallFlightComponent` | Ball flight, bounce, spin and contact events |
+| `ANetZone` | A net panel that knows its type |
+| `ABatterPawn`, `UBattingComponent` | Shot input, timing and bat contact |
+| `ABowlerCharacter`, `UDeliveryPlanner` | Chooses line, length, pace and spin |
+| `AFielderCharacter`, `AFielderAIController` | Chasing, catching and throwing |
+
+| Blueprint or asset | Job |
+|---|---|
+| `BP_BoxArena` | Box layout, nets, lights and materials |
+| `BP_Ball`, `BP_Batter`, `BP_Bowler`, `BP_Fielder` | Meshes, animation, sound and effects |
+| `WBP_Scoreboard`, `WBP_Result` | Score display and messages |
+| `DA_HouseRules_Default` | The default rules in this document |
+| `IA_*`, `IMC_Batting` | Enhanced Input actions and keys |
+
+### Ball flight
+
+A fast ball at 25 m/s moves about 42 cm in one frame at 60 frames a second, which is several times its own width. It could pass through the bat or stumps between frames. `UBallFlightComponent` will move it in fixed steps of 1/240 second and sweep each step for hits.
+
+The bowling marker and the fielders will use the same code to predict where the ball goes, so predictions match the real flight.
+
+### Batting
+
+- **Aim:** WASD or the left stick picks the direction.
+- **Play:** one button for a ground shot, another for a lofted shot.
+- **Timing:** within 40 ms is perfect, 90 ms is good, and 150 ms is an edge. Beyond that is a miss. These are starting values to tune by playing.
+
+## Milestones
+
+### 1. One over (first playable)
+
+You face one over from a computer bowler in a plain grey box and see your score.
+
+- The rules engine and match state, with automated tests
+- Box, nets, stumps, ball flight and a pitch marker
+- One batter with aim, timing, and ground and lofted shots
+- Net scoring, bowled, wides and no-balls
+- A simple scoreboard and a restart button
+
+It is done when a full over can be played from start to finish, every rule used has a passing test, and it holds 60 frames a second on this MacBook Air.
+
+### 2. Full match
+
+Fielders, catches, two innings, computer batting, a target and a result.
+
+### 3. Running
+
+Running between the wickets, throws, run outs, the keeper and stumpings.
+
+### 4. Bowling and polish
+
+Player bowling, the toss, a house-rules menu, the eliminator, animation, sound and a finished arena.
+
+## Tests for milestone 1
+
+- Net behind the bowler: 6 on the full, 4 after a bounce, and 4 after touching a side net
+- Two nets on one ball count once, at the higher score
+- A roof hit scores 0 and ends the ball
+- A wide adds 1 and does not use up a ball
+- Bowled off a no-ball or free hit is not out
+- Strike changes on odd runs and at the end of an over
+- The last batter keeps the strike
+- The innings ends on overs, on wickets, and as soon as the target is passed
+
+## Machine settings
+
+The target is 60 frames a second on this Mac: M4, 16 GB of memory, no fan.
+
+| Setting | Value | Why |
+|---|---|---|
+| Lumen lighting and reflections | Off | Expensive, and a small fixed arena can use baked light |
+| Nanite and virtual shadow maps | Off | Meant for very detailed scenes |
+| Hardware ray tracing | Off | Too heavy for a fanless laptop |
+| Anti-aliasing | TAA | Cheaper than the engine's default, TSR |
+| Render scale | 75% | Less work for the graphics chip |
+| Quality levels | Medium to high | Set in `Config/DefaultGameUserSettings.ini` |
+| Frame cap | 60 | Keeps heat and battery use down |
+| Shader format | Metal SM6 only | Fewer shaders to build and store |
+
+Measured on the empty default level at 1920 × 1200, with the frame cap off and the editor open in the background:
+
+| | Median frame time | Frames a second |
+|---|---|---|
+| Before | 22.9 ms | 44 |
+| After | 13.8 ms | 73 |
+
+The slowest 5% of frames still took 22 ms or more. These were single runs, and the real game will be heavier, so we will measure again at each milestone.
+
+## Dependencies
+
+Nothing more needs downloading for milestone 1. Enhanced Input, UMG for the scoreboard, the AI tools and the test framework all come with Unreal 5.9. The engine's templates also include a mannequin character we can use for placeholder players in milestone 2.
+
+## Sources
+
+- [CricBid: box cricket formats, dimensions and house rules](https://cricbid.in/guides/box-cricket-rules)
+- [SportsScorer: what most venues play](https://sportsscorer.in/guides/box-cricket-rules)
+- [Squats Que: rules and ground dimensions](https://squatsque.com/box-cricket-rules-and-dimensions/)
+- [Wikipedia: indoor cricket](https://en.wikipedia.org/wiki/Indoor_cricket)
