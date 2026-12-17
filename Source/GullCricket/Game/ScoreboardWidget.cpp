@@ -99,6 +99,16 @@ void UScoreboardWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+FString UScoreboardWidget::GetScoreText() const
+{
+	return Score->GetText().ToString();
+}
+
+FString UScoreboardWidget::GetMessageText() const
+{
+	return Message->GetText().ToString() + TEXT(" ") + Detail->GetText().ToString();
+}
+
 void UScoreboardWidget::Refresh()
 {
 	const ABoxCricketGameState* Game = GetWorld()->GetGameState<ABoxCricketGameState>();

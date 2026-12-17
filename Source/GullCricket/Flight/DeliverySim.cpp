@@ -322,7 +322,9 @@ void FDeliverySim::StepThrow()
 
 	bThrown = false;
 	const int32 Receiver = ReceiverAt(ThrowTarget);
-	const bool bOnTarget = Random.FRand() < (Receiver != INDEX_NONE ? Running.GoodThrow : Running.DirectHit);
+	// After one wild throw they take more care, so a single ball cannot give away run after run.
+	const float Chance = bOverthrown ? Running.CarefulThrow : Receiver != INDEX_NONE ? Running.GoodThrow : Running.DirectHit;
+	const bool bOnTarget = Random.FRand() < Chance;
 	const int32 Out = Pair.OutAt(ThrowTarget);
 	if (bOnTarget && Out != INDEX_NONE)
 	{

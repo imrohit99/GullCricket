@@ -26,6 +26,8 @@ open -a "$UE/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/GullCricket.upro
 "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/GullCricket.uproject" -ExecCmds="Automation RunTests GullCricket;Quit" -unattended -nullrhi -nosplash -nosound -stdout
 ```
 
+Run `Scripts/playtest.sh` after changing gameplay. It plays the real game through its keys and reports anything impossible. See `docs/PLAYTEST.md`. Watch a recording too (`-GullRecord` with `-GullPlaytest=<style>`), because the checks cannot see a bad view.
+
 `gull.AutoBat 2` in the console makes the game bat by itself, which helps when checking a change on screen. `3` does the same through real key presses. `gull.Overs 2` makes the next match two overs each.
 
 Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Applications/Xcode_26.1.1.app`, next to a newer Xcode, and has Apple's Metal Toolchain installed. If `xcodebuild -version` shows another version, run `export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer` before building.

@@ -13,6 +13,11 @@ class GULLCRICKET_API UScoreboardWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
+public:
+	/** What is on screen now, for the playtester. */
+	FString GetScoreText() const;
+	FString GetMessageText() const;
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;

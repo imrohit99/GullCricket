@@ -35,6 +35,10 @@ struct GULLCRICKET_API FRunningTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Throwing", meta = (ClampMin = 0, ClampMax = 1))
 	float DirectHit = 0.4f;
 
+	/** Chance that a throw is good once there has already been a wild one on the same ball. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Throwing", meta = (ClampMin = 0, ClampMax = 1))
+	float CarefulThrow = 0.97f;
+
 	/** Chance of being stumped after missing a lofted shot, when the keeper takes the ball. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stumping", meta = (ClampMin = 0, ClampMax = 1))
 	float StumpingChance = 0.35f;

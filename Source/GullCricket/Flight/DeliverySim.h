@@ -55,6 +55,9 @@ public:
 
 	bool CanRun() const;
 
+	/** A large number when the ball has not been hit. */
+	float SecondsSinceHit() const { return bHit ? Ball.Time - HitTime : 100.f; }
+
 	/** True once a hit ball can no longer be caught on the full, or an unhit one has got past the keeper. */
 	bool HasSettled() const { return bHit ? !bOnTheFull : bTouched; }
 

@@ -7,8 +7,10 @@
 #include "Game/BoxArena.h"
 #include "Game/CricketBall.h"
 #include "Game/FielderCharacter.h"
+#include "Game/GullPlaytester.h"
 #include "Game/ScoreboardWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Rules/BoxCricketRules.h"
 
@@ -27,6 +29,7 @@ namespace
 	const FLinearColor PlayerShirt(0.04f, 0.2f, 0.75f);
 	const FLinearColor ComputerShirt(0.75f, 0.06f, 0.05f);
 	constexpr float BreakSeconds = 8.f;
+	constexpr float RunCallDelay = 0.2f;
 	/** The partner runs on the off side of the pitch, clear of the bowler and the other batter. */
 	constexpr float PartnerY = 125.f;
 }
@@ -49,6 +52,8 @@ void ABoxCricketGameMode::StartPlay()
 	Super::StartPlay();
 
 	UWorld* World = GetWorld();
+	// After a hitch, slow everything down together, so the ball does not skip past the bat or leave the bowler behind.
+	World->GetWorldSettings()->MaxUndilatedFrameTime = 1.f / 20.f;
 	const TActorIterator<ABoxArena> Placed(World);
 	Arena = Placed ? *Placed : World->SpawnActor<ABoxArena>();
 	Ball = World->SpawnActor<ACricketBall>();
@@ -92,6 +97,7 @@ void ABoxCricketGameMode::StartPlay()
 	}
 
 	Random.GenerateNewSeed();
+	AGullPlaytester::StartIfAsked(*this);
 	OfferChoice();
 }
 
@@ -110,10 +116,8 @@ void ABoxCricketGameMode::LoadRules()
 	if (CVarOvers.GetValueOnGameThread() > 0)
 	{
 		Game.Rules.OversPerInnings = CVarOvers.GetValueOnGameThread();
-		// Six fielders must be able to bowl them all.
-		const int32 Needed = FMath::DivideAndRoundUp(Game.Rules.OversPerInnings, Game.Rules.PlayersPerSide);
-		Game.Rules.MaxOversPerBowler = FMath::Max(Game.Rules.MaxOversPerBowler, Needed);
 	}
+	Game.Rules.MakePlayable();
 }
 
 void ABoxCricketGameMode::OfferChoice()
@@ -195,6 +199,7 @@ void ABoxCricketGameMode::SetUpBall()
 	Arena->ResetStumps();
 	Arena->ShowPitchMarker(Plan.PitchPoint);
 	Bowler->StandAtMark();
+	Partner->PlaceAt(FVector(FRunningPair::CreaseAt(EPitchEnd::Bowler), PartnerY, 0.f));
 	if (Batter)
 	{
 		Batter->ResetStance();
@@ -206,7 +211,10 @@ void ABoxCricketGameMode::ReleaseBall()
 {
 	BeginSim();
 	State().BallSpeedKph = Plan.Release.Velocity.Size() * 0.036f;
+	const float Late = FMath::Max(0.f, PhaseTime - RunUpSeconds);
 	EnterPhase(EMatchPhase::BallLive);
+	// The frame rarely lands exactly on the release, so give the ball the time it missed.
+	TickLiveBall(Late);
 }
 
 void ABoxCricketGameMode::Tick(float DeltaSeconds)
@@ -216,8 +224,6 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	// After a hitch, slow down for a moment instead of skipping the ball past the bat.
-	DeltaSeconds = FMath::Min(DeltaSeconds, 1.f / 20.f);
 	PhaseTime += DeltaSeconds;
 	TickAutoBat();
 
@@ -447,6 +453,11 @@ void ABoxCricketGameMode::HandleSwing(const FVector2D& Aim, bool bLofted)
 	// The same button hits the ball, then calls the runs.
 	if (Sim.CanRun())
 	{
+		// A double tap on the hit button is not a call for a run.
+		if (Sim.SecondsSinceHit() < RunCallDelay)
+		{
+			return;
+		}
 		Sim.CallRun();
 		UE_LOG(LogGullCricket, Display, TEXT("Run called"));
 	}

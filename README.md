@@ -27,6 +27,10 @@ A match is six overs each, against the computer. The red spot shows where the ba
 
 For a shorter match, open the console with the ` key, enter `gull.Overs 2`, and start a new match.
 
+## Test
+
+`Scripts/playtest.sh` plays full matches by itself and looks for bugs. The latest results are in [docs/PLAYTEST.md](docs/PLAYTEST.md).
+
 ## Requirements
 
 - Unreal Engine 5.9, installed through the Epic Games Launcher

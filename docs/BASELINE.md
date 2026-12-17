@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1, 2 and 3 are built and ready to play. Tuning comes after the later milestones, at the user's request.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1, 2 and 3 are built and ready to play. They were playtested on 16 December 2026, with results in [PLAYTEST.md](PLAYTEST.md). Tuning comes after the later milestones, at the user's request.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 

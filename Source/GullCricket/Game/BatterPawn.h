@@ -31,6 +31,7 @@ public:
 	/** Plays the swing. The bat reaches the ball after LeadSeconds. */
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
 	void ResetStance();
+	bool IsAtHome() const;
 
 	/** Moves the batter along the pitch while they run. The camera stays where it is. */
 	void RunTo(float X, bool bRunning);

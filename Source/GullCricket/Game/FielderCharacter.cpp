@@ -73,6 +73,11 @@ void AFielderCharacter::TakeRole(EFieldRole InRole)
 	PlaceAt(FFieldingTeam::HomeOf(Role));
 }
 
+bool AFielderCharacter::IsCrouching() const
+{
+	return Role == EFieldRole::Keeper && GetActorLocation().X < 100.f;
+}
+
 void AFielderCharacter::GoTo(const FVector& Spot, const FVector& BallPosition)
 {
 	Target = FVector(Spot.X, Spot.Y, 0.f);
@@ -104,8 +109,8 @@ void AFielderCharacter::Tick(float DeltaSeconds)
 	Hips[0]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
 	Hips[1]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
 
-	// The keeper stays low until they have to run. Everyone leans forward a little, ready to move.
-	const bool bCrouch = Role == EFieldRole::Keeper && !bRunning;
+	// The keeper stays low near the stumps, where standing up would block the camera. Everyone leans forward a little, ready to move.
+	const bool bCrouch = IsCrouching();
 	const float Drop = bCrouch ? CrouchDrop : 0.f;
 	Upper->SetRelativeLocation(FVector(0.f, 0.f, HipHeight - Drop));
 	Upper->SetRelativeRotation(FRotator(bCrouch ? -25.f : -12.f, 0.f, 0.f));

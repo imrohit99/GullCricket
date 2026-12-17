@@ -57,6 +57,15 @@ struct GULLCRICKET_API FHouseRules
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dismissals")
 	bool bOneBounceCatchIsOut = false;
 
+	/** Corrects combinations that could not be played, such as more overs than the bowlers are allowed to bowl. */
+	void MakePlayable()
+	{
+		PlayersPerSide = FMath::Clamp(PlayersPerSide, 2, 11);
+		OversPerInnings = FMath::Max(OversPerInnings, 1);
+		BallsPerOver = FMath::Max(BallsPerOver, 1);
+		MaxOversPerBowler = FMath::Max(MaxOversPerBowler, FMath::DivideAndRoundUp(OversPerInnings, PlayersPerSide));
+	}
+
 	/** Wickets that end an innings. */
 	int32 WicketsToEndInnings() const { return bLastBatterStands ? PlayersPerSide : PlayersPerSide - 1; }
 };

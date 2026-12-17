@@ -34,6 +34,7 @@ public:
 	void GoTo(const FVector& Spot, const FVector& BallPosition);
 
 	FVector GetHandLocation() const;
+	bool IsCrouching() const;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Fielder")

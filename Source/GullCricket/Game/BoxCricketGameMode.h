@@ -61,6 +61,9 @@ protected:
 	float DeadBallSeconds = 1.8f;
 
 private:
+	/** The playtester watches everything and changes nothing. */
+	friend class AGullPlaytester;
+
 	void EnterPhase(EMatchPhase Phase);
 	void LoadRules();
 	void OfferChoice();

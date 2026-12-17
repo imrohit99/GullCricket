@@ -20,6 +20,7 @@ namespace
 
 	const FRotator StanceRotation(-25.f, 0.f, 12.f);
 	const FRotator BackliftRotation(-120.f, 0.f, 12.f);
+	const FRotator CarryRotation(35.f, 0.f, 0.f);
 }
 
 ABatterPawn::ABatterPawn()
@@ -236,6 +237,11 @@ void ABatterPawn::HandleSkip()
 	OnSkip.ExecuteIfBound();
 }
 
+bool ABatterPawn::IsAtHome() const
+{
+	return BodyRoot->GetRelativeLocation().IsNearlyZero(1.f);
+}
+
 void ABatterPawn::HandleSendBack()
 {
 	OnSendBack.ExecuteIfBound();
@@ -245,6 +251,12 @@ void ABatterPawn::RunTo(float X, bool bRunning)
 {
 	BodyRoot->SetRelativeLocation(FVector(X - (GullBox::ContactX - 25.f), 0.f, 0.f));
 	const float Stride = bRunning ? FMath::Sin(GetWorld()->GetTimeSeconds() * 16.f) * 35.f : 0.f;
+	if (bRunning)
+	{
+		// The shot is over, so carry the bat low.
+		SwingTime = -1.f;
+		Hands->SetRelativeRotation(CarryRotation);
+	}
 	// The legs are the third and fourth parts of the body.
 	Body[2]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
 	Body[3]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
