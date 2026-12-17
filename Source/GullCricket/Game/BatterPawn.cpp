@@ -228,7 +228,8 @@ void ABatterPawn::RunTo(float X, bool bRunning)
 void ABatterPawn::ResetStance()
 {
 	SwingTime = -1.f;
-	Lift = 0.f;
+	TimeToBall = 10.f;
+	ReadyFor = 1.f;
 	bRunningNow = false;
 	Running = 0.f;
 	LastX = StanceFeet.X;
@@ -266,19 +267,21 @@ void ABatterPawn::Tick(float DeltaSeconds)
 	}
 	if (CVarShot.GetValueOnGameThread() > -180.f)
 	{
-		constexpr float WaitSeconds = 0.8f;
+		const float WaitSeconds = 1.f - SwingLead;
 		ShotLoop = FMath::Fmod(ShotLoop + DeltaSeconds, 2.4f);
-		const CricketPoses::FBatting Lifted = CricketPoses::FBatting::Blend(CricketPoses::BattingStance(), CricketPoses::Backlift(), (ShotLoop - 0.3f) / 0.35f);
+		const CricketPoses::FBatting Lifted = CricketPoses::GettingReady(1.f - ShotLoop);
 		Body->HoldBat(ShotLoop < WaitSeconds ? Lifted : CricketPoses::Shot(Lifted, ShotLoop - WaitSeconds, SwingLead, CVarShot.GetValueOnGameThread(), false), 0.f, true);
 		return;
 	}
-	const CricketPoses::FBatting Ready = CricketPoses::FBatting::Blend(CricketPoses::BattingStance(), CricketPoses::Backlift(), Lift);
+	const CricketPoses::FBatting Ready = CricketPoses::GettingReady(ReadyFor);
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
 		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted), 0.f, true);
 		return;
 	}
-	Lift = FMath::FInterpTo(Lift, bBallComing ? 1.f : 0.f, DeltaSeconds, 9.f);
+	// Straight after the ball, or once it has gone by, settle back without a jump.
+	const float Wanted = FMath::Clamp(TimeToBall, 0.f, 1.f);
+	ReadyFor = Wanted < ReadyFor ? FMath::Max(Wanted, ReadyFor - DeltaSeconds * 2.5f) : FMath::Min(Wanted, ReadyFor + DeltaSeconds * 1.2f);
 	Body->HoldBat(Ready, 0.f, true);
 }

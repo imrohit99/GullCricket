@@ -27,8 +27,8 @@ namespace CricketPoses
 	/** A right-hander side-on, with the bowler to their left. */
 	FBatting BattingStance();
 
-	/** The bat at its highest, ready to come down. */
-	FBatting Backlift();
+	/** Striding out and lifting the bat as the ball comes. TimeToBall is in seconds. */
+	FBatting GettingReady(float TimeToBall);
 
 	/**
 	 * The whole shot, starting from how the batter stands now. Time runs from 0, meets the ball at Lead, and settles about a second later.

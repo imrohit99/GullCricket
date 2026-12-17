@@ -718,7 +718,7 @@ void ABoxCricketGameMode::ShowFielders()
 	const FVector Watching = bBallInPlay ? Sim.GetDisplayPosition() : FDeliveryPlanner::ReleasePoint();
 	const int32 Holder = bBallInPlay ? Sim.GetHolder() : INDEX_NONE;
 	const bool bAlert = State().Phase == EMatchPhase::RunUp || State().Phase == EMatchPhase::BallLive;
-	Batter->SetBallComing(State().Phase == EMatchPhase::BallLive);
+	Batter->SetTimeToBall(State().Phase == EMatchPhase::BallLive ? FMath::Max(0.f, Sim.TimeToBat()) : 10.f);
 
 	for (int32 Index = 0; Index < Fielders.Num(); ++Index)
 	{

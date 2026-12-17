@@ -30,6 +30,9 @@ struct GULLCRICKET_API FCricketerPose
 	/** Lifts the heel, so the foot rests on its toes. */
 	float RightHeel = 0.f;
 	float LeftHeel = 0.f;
+	/** Turns each knee and foot to the left, on top of half the turn of the hips. */
+	float RightTurn = 0.f;
+	float LeftTurn = 0.f;
 	/** Spreads the knees. */
 	float KneesOut = 10.f;
 

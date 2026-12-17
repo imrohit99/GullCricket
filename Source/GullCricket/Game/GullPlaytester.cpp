@@ -698,8 +698,8 @@ void AGullPlaytester::CheckJoints()
 			// A little more than CricketerAnim allows, for two poses blending.
 			const FString Joint = Reading.Joint.ToString();
 			const bool bHinge = Joint.EndsWith(TEXT("Forearm")) || Joint.EndsWith(TEXT("Calf"));
-			const float MostBend = bHinge ? 155.f : Joint.EndsWith(TEXT("Hand")) ? 70.f : Joint.EndsWith(TEXT("Foot")) ? 60.f : 85.f;
-			const float MostTwist = bHinge ? 90.f : Joint.EndsWith(TEXT("Hand")) ? 45.f : Joint.EndsWith(TEXT("Foot")) ? 40.f : 85.f;
+			const float MostBend = bHinge ? 155.f : Joint.EndsWith(TEXT("Hand")) ? 70.f : Joint.EndsWith(TEXT("Foot")) ? 60.f : 92.f;
+			const float MostTwist = bHinge ? 90.f : Joint.EndsWith(TEXT("Hand")) ? 45.f : Joint.EndsWith(TEXT("Foot")) ? 40.f : 92.f;
 			Expect(Reading.Bend > -8.f && Reading.Bend < MostBend, FString::Printf(TEXT("%s bends too far"), *Name));
 			Expect(FMath::Abs(Reading.Sideways) < 15.f, FString::Printf(TEXT("%s bends sideways"), *Name));
 			Expect(FMath::Abs(Reading.Twist) < MostTwist, FString::Printf(TEXT("%s twists too far"), *Name));

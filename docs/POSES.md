@@ -15,17 +15,32 @@ The cover drive was measured from video, as described below. The other poses wer
 | Fielder | Wide feet, bent knees, a forward lean, and open hands low |
 | Pick-up and throw | One hand down to the ball, then the arm back, a stride, and a follow-through across the body |
 
+## The bones
+
+The players are Rocketbox people, whose bones are called `Bip01-...`. Every limb bone runs along its own X, and elbows and knees are hinges about Z. `CricketerAnim.cpp` keeps them to what a body can do:
+
+- Elbows and knees bend one way only, and fold to about 150 degrees. The upper arm or thigh rolls to face the bend.
+- Most of the turn of a palm happens along the forearm. The wrist bends at most 63 degrees.
+- Each hand holds the bat from whichever side is easiest on the wrist.
+- Shoulder blades follow hands that reach high or far.
+- The head turns at most 86 degrees from the chest, and feet turn with the knees.
+
+The playtester reads every joint in every frame, and reports any that goes past these limits.
+
 ## The cover drive, from video
 
-The stance, backlift, drive and finish come from one side-on replay of a cover drive. The steps, which work for any other shot:
+The drive is in the style of Virat Kohli's. It was fitted to slow-motion video from the side and from the bowler's end, looked at on 17 December 2026. Only the movement was used. The steps, which work for any other shot:
 
-1. Find a side-on view with the whole body and bat in it, and take a still every few hundredths of a second, closest together around contact.
+1. Find a side-on view and a front-on view with the whole body and bat in them. Take stills, closest together around contact.
 2. Find the joints in each still with Apple's Vision framework (`VNDetectHumanBodyPoseRequest`). `Scripts/find_joints.swift` does this.
-3. Measure each joint from the back ankle, which does not move. Picture right is the body's +X and up is +Z. In the cover drive one pixel was 0.58 cm.
-4. Read the bat's angle by eye, because Vision does not see bats. Read how far things are towards the camera by eye too, because one view cannot show it.
-5. Write each still as one line of the `Drive` table, timed from contact.
+3. Follow a mark on the ground through the stills, to take out the movement of the camera.
+4. Fit the skeleton to both views at once: hips, back, shoulders, arms and legs at every still, with the real bone lengths and smooth movement between stills. The side view gives length and height, and the front view gives depth.
+5. Read the bat's angle and the lift of the heels by eye, because Vision does not see them.
+6. Write each still as one line of the `Drive` table, timed from contact.
 
-The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.
+What makes it look like him: a long front stride, the head over the front knee, a low back, a high front elbow at contact, the back foot dragging up behind, and a checked finish with the face of the bat shown to the bowler.
+
+`GettingReady` plays the stride and backlift in time with the ball, and `Shot` plays the rest when the player hits. The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.
 
 ## Checking a pose
 

@@ -17,6 +17,8 @@ FCricketerPose FCricketerPose::Blend(const FCricketerPose& A, const FCricketerPo
 	Out.LeftFoot = FMath::Lerp(A.LeftFoot, B.LeftFoot, T);
 	Out.RightHeel = FMath::Lerp(A.RightHeel, B.RightHeel, T);
 	Out.LeftHeel = FMath::Lerp(A.LeftHeel, B.LeftHeel, T);
+	Out.RightTurn = FMath::Lerp(A.RightTurn, B.RightTurn, T);
+	Out.LeftTurn = FMath::Lerp(A.LeftTurn, B.LeftTurn, T);
 	Out.KneesOut = FMath::Lerp(A.KneesOut, B.KneesOut, T);
 	Out.Lean = FMath::Lerp(A.Lean, B.Lean, T);
 	Out.Twist = FMath::Lerp(A.Twist, B.Twist, T);
@@ -87,7 +89,7 @@ namespace
 	constexpr double MostWristBend = 1.1;
 	constexpr double MostWristTurn = 0.6;
 	constexpr double MostAnkleTurn = 0.45;
-	constexpr double MostLookTurn = 1.35;
+	constexpr double MostLookTurn = 1.5;
 
 	const TCHAR* const PelvisBone = TEXT("Bip01-Pelvis");
 	const TCHAR* const NeckBone = TEXT("Bip01-Neck");
@@ -441,7 +443,8 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 		const float Heel = bRight ? Pose.RightHeel : Pose.LeftHeel;
 		// Standing up on the toes lifts the ankle and tips the foot forwards.
 		Foot.Planned.AddToTranslation((bRight ? Pose.RightFoot : Pose.LeftFoot) + Up * (FMath::Sin(FMath::DegreesToRadians(Heel)) * 15.0));
-		Foot.Planned.SetRotation(Degrees(Right, Heel) * Foot.Planned.GetRotation());
+		const FQuat Toes = Degrees(Up, -0.7f * (bRight ? Pose.RightTurn : Pose.LeftTurn));
+		Foot.Planned.SetRotation(Toes * Degrees(Right, Heel) * Foot.Planned.GetRotation());
 	}
 
 	// Hips, then the legs to match.
@@ -455,7 +458,7 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 		for (const FFootPlan& Foot : Feet)
 		{
 			// Knees point between the feet and the hips.
-			const FVector Knee = Degrees(Up, -Pose.HipTurn * 0.5f).RotateVector(Front * 60.0 + Right * (Foot.Side.Sign * Pose.KneesOut));
+			const FVector Knee = Degrees(Up, -Pose.HipTurn * 0.5f - (Foot.Side.Sign > 0.0 ? Pose.RightTurn : Pose.LeftTurn)).RotateVector(Front * 60.0 + Right * (Foot.Side.Sign * Pose.KneesOut));
 			Body.Reach(Foot.Side.Thigh, Foot.Side.Calf, Foot.Side.Foot, Foot.Planned.GetLocation(), Knee, Pose.Planted);
 			const FCompactPoseBoneIndex Ankle = Body.Find(Foot.Side.Foot);
 			FTransform Flat = Body.Get(Ankle);

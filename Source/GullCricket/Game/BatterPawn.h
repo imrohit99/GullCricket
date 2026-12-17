@@ -47,8 +47,8 @@ public:
 
 	/** Plays the swing. The bat reaches the ball after LeadSeconds. */
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
-	/** Lifts the bat as the ball is bowled, and lowers it again. */
-	void SetBallComing(bool bComing) { bBallComing = bComing; }
+	/** Strides out and lifts the bat in time for the ball. Give a long time when no ball is coming. */
+	void SetTimeToBall(float Seconds) { TimeToBall = Seconds; }
 	void ResetStance();
 	bool IsAtHome() const;
 
@@ -105,9 +105,9 @@ private:
 	float SwingYaw = 0.f;
 	float Running = 0.f;
 	bool bSwingLofted = false;
-	bool bBallComing = false;
-	/** 0 is the stance and 1 is the top of the backlift. */
-	float Lift = 0.f;
+	float TimeToBall = 10.f;
+	/** What the body is ready for, which follows TimeToBall smoothly. */
+	float ReadyFor = 1.f;
 	float ShotLoop = 0.f;
 	bool bRunningNow = false;
 	float LastX = 0.f;
