@@ -11,7 +11,8 @@ class UStaticMeshComponent;
 struct FInputActionValue;
 
 DECLARE_DELEGATE_TwoParams(FOnSwing, const FVector2D& /*Aim*/, bool /*bLofted*/);
-DECLARE_DELEGATE(FOnRestart);
+DECLARE_DELEGATE_OneParam(FOnChoice, bool /*bBatFirst*/);
+DECLARE_DELEGATE(FOnMatchCommand);
 
 /** The player: the camera behind the stumps, a placeholder batter, and the controls. */
 UCLASS()
@@ -31,10 +32,15 @@ public:
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
 	void ResetStance();
 
+	void SetShirt(const FLinearColor& Color);
+	void ShowAim(bool bShow);
+
 	FVector2D GetAim() const { return Aim; }
 
 	FOnSwing OnSwing;
-	FOnRestart OnRestart;
+	FOnChoice OnChoice;
+	FOnMatchCommand OnSkip;
+	FOnMatchCommand OnRestart;
 
 private:
 	void CreateControls();
@@ -44,6 +50,9 @@ private:
 	void HandlePlayLofted();
 	void HandleLoftHeld(const FInputActionValue& Value);
 	void HandleRestart();
+	void HandleBatFirst();
+	void HandleBowlFirst();
+	void HandleSkip();
 
 	/** Reads the aim and loft keys now, so they count even when pressed in the same frame as the hit key. */
 	void ReadHeldControls();
@@ -81,6 +90,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> RestartAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BatFirstAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BowlFirstAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SkipAction;
 
 	FVector2D Aim = FVector2D::ZeroVector;
 	bool bLoftHeld = false;

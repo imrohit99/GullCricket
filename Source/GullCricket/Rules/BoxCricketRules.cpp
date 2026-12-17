@@ -93,9 +93,14 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 				if (bNetAllowed && bBounceAllowed)
 				{
 					Dismissal = EDismissal::Caught;
-					bDead = true;
 				}
 			}
+			// Out or not, the ball is in someone's hands.
+			bDead = true;
+			break;
+
+		case EDeliveryEventType::Fielded:
+			bDead = true;
 			break;
 
 		case EDeliveryEventType::RunCompleted:

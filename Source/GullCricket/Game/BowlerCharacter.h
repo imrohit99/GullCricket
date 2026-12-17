@@ -19,6 +19,10 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	void StandAtMark();
+	void SetShirt(const FLinearColor& Color);
+
+	/** Stops the follow-through and chases the ball. */
+	void FieldAt(const FVector& Spot);
 
 	/** Runs in and releases the ball after this many seconds. */
 	void StartRunUp(float Seconds);

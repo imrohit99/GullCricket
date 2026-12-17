@@ -24,6 +24,13 @@ private:
 
 	FText MessageFor(const ABoxCricketGameState& Game) const;
 	FText DetailFor(const ABoxCricketGameState& Game) const;
+	FText HelpFor(const ABoxCricketGameState& Game) const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Side;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Chase;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Score;

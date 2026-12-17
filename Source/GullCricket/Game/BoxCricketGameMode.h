@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Flight/ComputerBatter.h"
 #include "Flight/DeliverySim.h"
 #include "Game/BoxCricketGameState.h"
 #include "GameFramework/GameModeBase.h"
@@ -10,10 +11,11 @@ class ABatterPawn;
 class ABowlerCharacter;
 class ABoxArena;
 class ACricketBall;
+class AFielderCharacter;
 class UHouseRulesAsset;
 class UScoreboardWidget;
 
-/** Runs the match: sets up each ball, moves it, and scores it. */
+/** Runs the match: who bats, each ball, the score, the break and the result. */
 UCLASS()
 class GULLCRICKET_API ABoxCricketGameMode : public AGameModeBase
 {
@@ -25,16 +27,10 @@ public:
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void StartMatch();
-
 protected:
 	/** Uses the default rules when this is empty or missing. */
 	UPROPERTY(EditAnywhere, Category = "Match")
 	TSoftObjectPtr<UHouseRulesAsset> HouseRules;
-
-	/** Milestone 1 is a single over. 0 uses the number in the house rules. */
-	UPROPERTY(EditAnywhere, Category = "Match", meta = (ClampMin = 0))
-	int32 OversOverride = 1;
 
 	UPROPERTY(EditAnywhere, Category = "Tuning")
 	FBattingTuning Batting;
@@ -42,8 +38,18 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Tuning")
 	FBowlingTuning Bowling;
 
+	UPROPERTY(EditAnywhere, Category = "Tuning")
+	FFieldingTuning Fielding;
+
+	UPROPERTY(EditAnywhere, Category = "Tuning")
+	FComputerBattingTuning ComputerBatting;
+
 	UPROPERTY(EditAnywhere, Category = "Pace")
 	float SetupSeconds = 1.2f;
+
+	/** The computer's innings moves along faster, because the player is only watching. */
+	UPROPERTY(EditAnywhere, Category = "Pace")
+	float WatchingSetupSeconds = 0.5f;
 
 	UPROPERTY(EditAnywhere, Category = "Pace")
 	float RunUpSeconds = 1.6f;
@@ -53,13 +59,33 @@ protected:
 
 private:
 	void EnterPhase(EMatchPhase Phase);
+	void LoadRules();
+	void OfferChoice();
+	void StartMatch(bool bPlayerBatsFirst);
+	void StartInnings();
 	void SetUpBall();
 	void ReleaseBall();
 	void TickLiveBall(float DeltaSeconds);
+	void AfterDeadBall();
+
+	/** Scores the ball in Sim. */
 	void ScoreBall();
-	void HandleSwing(const FVector2D& Aim, bool bLofted);
-	void HandleRestart();
+
+	/** Plays the rest of the computer's innings at once. */
+	void SkipComputerInnings();
+
+	void PlanBall();
 	void ShowNewEvents();
+	void ShowFielders();
+
+	void HandleSwing(const FVector2D& Aim, bool bLofted);
+	void PlaySwing(const FVector2D& Aim, bool bLofted);
+	void HandleChoice(bool bBatFirst);
+	void HandleSkip();
+
+	void TickAutoBat();
+	/** Presses the key on one frame and lets go on the next. */
+	void TapTestKey(const FKey& Key);
 	void PressTestKeys();
 	void ReleaseTestKeys();
 
@@ -74,6 +100,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ABowlerCharacter> Bowler;
 
+	/** In the same order as FFieldingTeam. The bowler's place is empty, because they have their own actor. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AFielderCharacter>> Fielders;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABatterPawn> Batter;
 
@@ -82,10 +112,14 @@ private:
 
 	FDeliverySim Sim;
 	FDeliveryPlan Plan;
+	FComputerBatter Computer;
 	FRandomStream Random;
 	float PhaseTime = 0.f;
 	int32 EventsShown = 0;
+	/** The over is finished, but stays on the scoreboard until the next ball is set up. */
+	bool bOverFinished = false;
 	/** Chosen once per ball by the gull.AutoBat testing command. */
 	float AutoBatError = 0.f;
 	bool bTestKeysDown = false;
+	bool bTapDown = false;
 };

@@ -7,9 +7,11 @@ namespace
 	constexpr float DeadSpeed = 150.f;
 	constexpr float MaxSecondsAfterHit = 3.5f;
 	constexpr float MaxSecondsWithoutHit = 3.5f;
+	/** Taken above this height, the ball was in the air and not picked up off the turf. */
+	constexpr float CatchHeight = 15.f;
 }
 
-void FDeliverySim::Begin(const FDeliveryPlan& Plan, const FBattingTuning& InTuning, int32 Seed)
+void FDeliverySim::Begin(const FDeliveryPlan& Plan, const FBattingTuning& InTuning, int32 Seed, const FFieldingTuning* Fielding)
 {
 	*this = FDeliverySim();
 	Tuning = InTuning;
@@ -25,6 +27,11 @@ void FDeliverySim::Begin(const FDeliveryPlan& Plan, const FBattingTuning& InTuni
 
 	FBallState AtBat;
 	BatArrival = FBallFlight::PredictAtX(Ball, GullBox::ContactX, AtBat) ? AtBat.Time : MaxSecondsWithoutHit;
+
+	if (Fielding)
+	{
+		Team.TakePositions(*Fielding);
+	}
 }
 
 bool FDeliverySim::Swing(const FVector2D& Aim, bool bLofted)
@@ -58,6 +65,11 @@ FVector FDeliverySim::GetDisplayPosition() const
 void FDeliverySim::StepOnce()
 {
 	PreviousPosition = Ball.Position;
+	if (Holder != INDEX_NONE)
+	{
+		return;
+	}
+
 	TArray<FBallContact> Contacts;
 	FBallFlight::Step(Ball, Contacts, !bStumpsBroken);
 
@@ -68,9 +80,10 @@ void FDeliverySim::StepOnce()
 		{
 			continue;
 		}
+		bOnTheFull = false;
 		Events.Add(FDeliveryEvent(Contact.Type, Contact.Time, Contact.Net));
-		const bool bKeeperTakesIt = Contact.Net == ENetType::Keeper && !bHit;
-		bDead = Contact.Type == EDeliveryEventType::StumpsBroken || FBoxCricketRules::NetEndsBall(Contact.Net) || bKeeperTakesIt;
+		const bool bPastKeeper = Contact.Net == ENetType::Keeper && !bHit;
+		bDead = Contact.Type == EDeliveryEventType::StumpsBroken || FBoxCricketRules::NetEndsBall(Contact.Net) || bPastKeeper;
 	}
 	if (bDead)
 	{
@@ -89,6 +102,16 @@ void FDeliverySim::StepOnce()
 		{
 			Events.Add(FDeliveryEvent(EDeliveryEventType::WideCalled, Ball.Time));
 		}
+		Team.PlanChase(Ball, true);
+	}
+
+	if (Team.Advance(Ball))
+	{
+		TakeBall();
+		if (bDead)
+		{
+			return;
+		}
 	}
 
 	const bool bStopped = Ball.Velocity.Size() < DeadSpeed && Ball.Position.Z < GullBox::BallRadius * 3.f;
@@ -105,8 +128,27 @@ void FDeliverySim::MeetBat()
 		return;
 	}
 	bHit = true;
+	bOnTheFull = true;
 	HitTime = Ball.Time;
 	Ball.SpinKick = 0.f;
 	Ball.Velocity = FBattingModel::Strike(Tuning, PendingSwing, Quality, Random);
 	Events.Add(FDeliveryEvent(EDeliveryEventType::HitBat, Ball.Time));
+	Team.PlanChase(Ball, false);
+}
+
+void FDeliverySim::TakeBall()
+{
+	const float SinceHit = bHit ? Ball.Time - HitTime : 1.f;
+	if (Random.FRand() >= Team.TakeChance(Ball, bOnTheFull, SinceHit))
+	{
+		bDropped |= bOnTheFull;
+		Team.Spill(Ball, Random);
+		Team.PlanChase(Ball, !bHit);
+		return;
+	}
+
+	const bool bInTheAir = bHit && Ball.Position.Z > CatchHeight;
+	Holder = Team.GetChaser();
+	Events.Add(FDeliveryEvent(bInTheAir ? EDeliveryEventType::Caught : EDeliveryEventType::Fielded, Ball.Time));
+	bDead = true;
 }

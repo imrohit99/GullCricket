@@ -9,10 +9,13 @@
 UENUM(BlueprintType)
 enum class EMatchPhase : uint8
 {
+	/** Waiting for the player to choose who bats first. */
+	ChooseInnings,
 	DeliverySetup,
 	RunUp,
 	BallLive,
 	BallDead,
+	InningsBreak,
 	Finished
 };
 
@@ -32,7 +35,10 @@ public:
 	FMatchState Match;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
-	EMatchPhase Phase = EMatchPhase::DeliverySetup;
+	EMatchPhase Phase = EMatchPhase::ChooseInnings;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Match")
+	bool bPlayerBatsFirst = false;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
 	FDeliveryResult LastResult;
@@ -40,6 +46,10 @@ public:
 	/** True once the current ball has been played at. */
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
 	bool bSwung = false;
+
+	/** True when a fielder put down a catch on the last ball. */
+	UPROPERTY(BlueprintReadOnly, Category = "Match")
+	bool bDropped = false;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
 	ETimingQuality Timing = ETimingQuality::Miss;
@@ -55,4 +65,7 @@ public:
 	FOnMatchChanged OnMatchChanged;
 
 	const FInningsState& Innings() const { return Match.Current(); }
+	bool IsPlayerBatting() const { return Match.bSecondInnings != bPlayerBatsFirst; }
+	const FInningsState& PlayerInnings() const { return bPlayerBatsFirst ? Match.First : Match.Second; }
+	const FInningsState& ComputerInnings() const { return bPlayerBatsFirst ? Match.Second : Match.First; }
 };

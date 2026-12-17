@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestone 1 is built and ready to play.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1 and 2 are built and ready to play. Tuning comes after the later milestones, at the user's request.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 
@@ -118,14 +118,16 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 | `FBallFlight` | Gravity, drag, bounce, spin, nets and stumps |
 | `FDeliveryPlanner` | Chooses the computer's line, length, pace and spin |
 | `FBattingModel` | Judges timing and works out where the ball goes off the bat |
-| `FDeliverySim` | Plays one ball from release to dead, so tests can play whole overs |
+| `FFieldingTeam` | Six fielders: who goes for the ball, catches, stops and fumbles |
+| `FComputerBatter` | Picks the computer's shots and its timing |
+| `FDeliverySim` | Plays one ball from release to dead, so tests can play whole matches |
 | `ABoxCricketGameMode` | Runs the match flow |
 | `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
-| `ABoxArena`, `ACricketBall`, `ABowlerCharacter` | What you see: the box, the ball and the bowler |
+| `ABoxArena`, `ACricketBall`, `ABowlerCharacter`, `AFielderCharacter` | What you see: the box, the ball, the bowler and the fielders |
 | `ABatterPawn` | Camera, controls and the batter's swing |
 | `UScoreboardWidget` | Score, messages and control hints |
 
-Milestone 1 uses simple shapes built in C++, with no Blueprints yet. `Scripts/create_assets.py` makes the two materials, the default house rules and the level. Blueprints come in when real characters, animation and sound replace the shapes. Fielders and their AI arrive in milestone 2.
+The game uses simple shapes built in C++, with no Blueprints yet. `Scripts/create_assets.py` makes the two materials, the default house rules and the level. Blueprints come in when real characters, animation and sound replace the shapes.
 
 ### Ball flight
 
@@ -156,6 +158,13 @@ It is done when a full over can be played from start to finish, every rule used 
 ### 2. Full match
 
 Fielders, catches, two innings, computer batting, a target and a result.
+
+- You choose whether to bat or bowl first. The toss comes in milestone 4.
+- The computer bowls for both sides until milestone 4, so you watch its innings or press Enter to skip to the end.
+- The fielders are a keeper, the bowler, cover, mid-wicket, long-off and long-on. The keeper can already catch and stop the ball. Stumpings come with running.
+- A tied match ends as a tie until the eliminator arrives in milestone 4.
+
+When the computer plays itself over 150 simulated matches, a first innings averages about 39 for 2, and the chasing side wins a little under half.
 
 ### 3. Running
 

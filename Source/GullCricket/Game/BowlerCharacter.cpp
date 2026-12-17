@@ -1,5 +1,6 @@
 #include "Game/BowlerCharacter.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "Flight/DeliveryPlanner.h"
 #include "Game/ShapeBuilder.h"
 
@@ -47,10 +48,9 @@ ABowlerCharacter::ABowlerCharacter()
 void ABowlerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	const FLinearColor Shirt(0.75f, 0.06f, 0.05f);
 	const FLinearColor Skin(0.32f, 0.17f, 0.09f);
 	const FLinearColor Trousers(0.06f, 0.06f, 0.09f);
-	const FLinearColor Colors[] = { Shirt, Skin, Trousers, Trousers, Skin };
+	const FLinearColor Colors[] = { FLinearColor::White, Skin, Trousers, Trousers, Skin };
 	for (int32 Index = 0; Index < Body.Num(); ++Index)
 	{
 		GullShapes::Paint(Body[Index], Colors[Index]);
@@ -67,6 +67,22 @@ void ABowlerCharacter::StandAtMark()
 	{
 		Hip->SetRelativeRotation(FRotator::ZeroRotator);
 	}
+}
+
+void ABowlerCharacter::SetShirt(const FLinearColor& Color)
+{
+	GullShapes::Paint(Body[0], Color);
+}
+
+void ABowlerCharacter::FieldAt(const FVector& Spot)
+{
+	const bool bMoved = !GetActorLocation().Equals(Spot, 0.5f);
+	SetActorLocation(Spot);
+	Elapsed = -1.f;
+	const float Stride = bMoved ? FMath::Sin(GetWorld()->GetTimeSeconds() * 15.f) * 40.f : 0.f;
+	Hips[0]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
+	Hips[1]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
+	Shoulder->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
 }
 
 void ABowlerCharacter::StartRunUp(float Seconds)

@@ -112,6 +112,9 @@ struct GULLCRICKET_API FInningsState
 	bool IsOver() const { return End != EInningsEnd::InProgress; }
 	bool IsLastBatterAlone() const { return NonStriker == INDEX_NONE; }
 	FString OversText(const FHouseRules& Rules) const;
+	int32 BallsLeft(const FHouseRules& Rules) const { return Rules.OversPerInnings * Rules.BallsPerOver - LegalBalls; }
+	/** Runs still needed to win, or 0 when the side is setting a total. */
+	int32 RunsNeeded() const { return FMath::Max(0, Target - Runs); }
 };
 
 UENUM(BlueprintType)

@@ -17,9 +17,13 @@ You can also open `GullCricket.uproject` in Unreal Editor and press Play.
 | Aim | WASD or arrow keys | Left stick |
 | Hit along the ground | Space or left click | A |
 | Lofted hit | Shift + Space, or right click | B |
-| Restart | R | Y |
+| Bat first, or bowl first | 1, or 2 | D-pad left, or right |
+| Skip the computer's innings, or start the next one | Enter | Menu |
+| New match | R | Y |
 
-The red spot shows where the ball will pitch. Press hit just before the ball reaches you.
+A match is six overs each, against the computer. The red spot shows where the ball will pitch. Press hit just before the ball reaches you.
+
+For a shorter match, open the console with the ` key, enter `gull.Overs 2`, and start a new match.
 
 ## Requirements
 

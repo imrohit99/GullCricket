@@ -55,9 +55,10 @@ TSharedRef<SWidget> UScoreboardWidget::RebuildWidget()
 
 		UVerticalBox* Rows = WidgetTree->ConstructWidget<UVerticalBox>();
 		ScorePanel->AddChild(Rows);
-		AddText(WidgetTree, Rows, 13, Gold)->SetText(LOCTEXT("Title", "GULLCRICKET"));
+		Side = AddText(WidgetTree, Rows, 13, Gold);
 		Score = AddText(WidgetTree, Rows, 38, FLinearColor::White);
 		Overs = AddText(WidgetTree, Rows, 16, Soft);
+		Chase = AddText(WidgetTree, Rows, 16, Gold);
 		ThisOver = AddText(WidgetTree, Rows, 18, FLinearColor::White);
 		BatterLine = AddText(WidgetTree, Rows, 14, Soft);
 		FreeHit = AddText(WidgetTree, Rows, 18, Gold);
@@ -75,7 +76,6 @@ TSharedRef<SWidget> UScoreboardWidget::RebuildWidget()
 		Canvas->AddChild(HelpPanel);
 		Place(HelpPanel, FVector2D(0.5, 1.0), FVector2D(0.0, -24.0));
 		Help = AddText(WidgetTree, HelpPanel, 15, Soft, ETextJustify::Center);
-		Help->SetText(LOCTEXT("Help", "Aim: WASD or arrows     Hit: Space     Lofted hit: Shift + Space     Restart: R"));
 	}
 	return Super::RebuildWidget();
 }
@@ -108,6 +108,9 @@ void UScoreboardWidget::Refresh()
 	}
 	const FInningsState& Innings = Game->Innings();
 
+	Side->SetText(Game->Phase == EMatchPhase::ChooseInnings ? LOCTEXT("Title", "GULLCRICKET") : Game->IsPlayerBatting() ? LOCTEXT("YouBat", "YOU ARE BATTING") : LOCTEXT("ComputerBats", "COMPUTER BATTING"));
+	Chase->SetText(FText::FromString(FString::Printf(TEXT("Need %d from %d"), Innings.RunsNeeded(), Innings.BallsLeft(Game->Rules))));
+	Chase->SetVisibility(Innings.Target > 0 && !Innings.IsOver() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	Score->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Innings.Runs, Innings.Wickets)));
 	Overs->SetText(FText::FromString(FString::Printf(TEXT("Over %s of %d"), *Innings.OversText(Game->Rules), Game->Rules.OversPerInnings)));
 
@@ -124,13 +127,29 @@ void UScoreboardWidget::Refresh()
 
 	Message->SetText(MessageFor(*Game));
 	Detail->SetText(DetailFor(*Game));
+	Help->SetText(HelpFor(*Game));
 }
 
 FText UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
 {
-	if (Game.Phase == EMatchPhase::Finished)
+	switch (Game.Phase)
 	{
-		return Game.Innings().End == EInningsEnd::AllOut ? LOCTEXT("AllOut", "ALL OUT") : LOCTEXT("OverDone", "OVER COMPLETE");
+	case EMatchPhase::ChooseInnings:
+		return LOCTEXT("Welcome", "GULLCRICKET");
+	case EMatchPhase::InningsBreak:
+		return LOCTEXT("Break", "INNINGS BREAK");
+	case EMatchPhase::Finished:
+		switch (Game.Match.Outcome())
+		{
+		case EMatchOutcome::Tied:
+			return LOCTEXT("Tied", "MATCH TIED");
+		case EMatchOutcome::FirstSideWins:
+			return Game.bPlayerBatsFirst ? LOCTEXT("YouWin", "YOU WIN!") : LOCTEXT("ComputerWins", "COMPUTER WINS");
+		default:
+			return Game.bPlayerBatsFirst ? LOCTEXT("ComputerWins", "COMPUTER WINS") : LOCTEXT("YouWin", "YOU WIN!");
+		}
+	default:
+		break;
 	}
 	if (Game.Phase != EMatchPhase::BallDead)
 	{
@@ -172,9 +191,34 @@ FText UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
 
 FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 {
+	if (Game.Phase == EMatchPhase::ChooseInnings)
+	{
+		return FText::FromString(FString::Printf(TEXT("%d overs each.  Press 1 to bat first, or 2 to bowl first and chase."), Game.Rules.OversPerInnings));
+	}
+	if (Game.Phase == EMatchPhase::InningsBreak)
+	{
+		const FInningsState& First = Game.Match.First;
+		return FText::FromString(FString::Printf(TEXT("%s made %d for %d. %s %d to win from %d balls."),
+			Game.bPlayerBatsFirst ? TEXT("You") : TEXT("The computer"), First.Runs, First.Wickets,
+			Game.bPlayerBatsFirst ? TEXT("The computer needs") : TEXT("You need"), Game.Match.Second.Target, Game.Match.Second.BallsLeft(Game.Rules)));
+	}
 	if (Game.Phase == EMatchPhase::Finished)
 	{
-		return FText::FromString(FString::Printf(TEXT("You made %d for %d. Press R to play again."), Game.Innings().Runs, Game.Innings().Wickets));
+		const FInningsState& You = Game.PlayerInnings();
+		const FInningsState& Computer = Game.ComputerInnings();
+		const FInningsState& Second = Game.Match.Second;
+		FString Margin;
+		if (Game.Match.Outcome() == EMatchOutcome::SecondSideWins)
+		{
+			const int32 Left = Game.Rules.WicketsToEndInnings() - Second.Wickets;
+			Margin = FString::Printf(TEXT("Won by %d wicket%s.  "), Left, Left == 1 ? TEXT("") : TEXT("s"));
+		}
+		else if (Game.Match.Outcome() == EMatchOutcome::FirstSideWins)
+		{
+			const int32 By = Game.Match.First.Runs - Second.Runs;
+			Margin = FString::Printf(TEXT("Won by %d run%s.  "), By, By == 1 ? TEXT("") : TEXT("s"));
+		}
+		return FText::FromString(Margin + FString::Printf(TEXT("You %d/%d, computer %d/%d."), You.Runs, You.Wickets, Computer.Runs, Computer.Wickets));
 	}
 	if (Game.Phase == EMatchPhase::BallLive)
 	{
@@ -184,9 +228,17 @@ FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 	{
 		return FText::GetEmpty();
 	}
+	if (Game.bDropped)
+	{
+		return LOCTEXT("Dropped", "Dropped catch!");
+	}
 	if (!Game.bSwung)
 	{
 		return LOCTEXT("NoShot", "No shot played");
+	}
+	if (!Game.IsPlayerBatting())
+	{
+		return FText::GetEmpty();
 	}
 
 	const int32 Milliseconds = FMath::RoundToInt(FMath::Abs(Game.TimingError) * 1000.f);
@@ -201,6 +253,23 @@ FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 		return FText::FromString(FString::Printf(TEXT("Edged, %d ms %s"), Milliseconds, When));
 	default:
 		return FText::FromString(FString::Printf(TEXT("Missed, %d ms %s"), Milliseconds, When));
+	}
+}
+
+FText UScoreboardWidget::HelpFor(const ABoxCricketGameState& Game) const
+{
+	switch (Game.Phase)
+	{
+	case EMatchPhase::ChooseInnings:
+		return LOCTEXT("HelpChoose", "1: Bat first     2: Bowl first");
+	case EMatchPhase::InningsBreak:
+		return LOCTEXT("HelpBreak", "Enter: Start the next innings");
+	case EMatchPhase::Finished:
+		return LOCTEXT("HelpFinished", "R: New match");
+	default:
+		return Game.IsPlayerBatting()
+			? LOCTEXT("HelpBat", "Aim: WASD or arrows     Hit: Space     Lofted hit: Shift + Space     New match: R")
+			: LOCTEXT("HelpWatch", "Enter: Skip to the end of this innings     New match: R");
 	}
 }
 

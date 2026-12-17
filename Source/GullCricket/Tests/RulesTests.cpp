@@ -99,6 +99,9 @@ bool FDismissalTest::RunTest(const FString&)
 	TestFalse(TEXT("Not caught after a bounce"), Score({ E::HitBat, E::Bounced, E::Caught }).IsWicket());
 	TestFalse(TEXT("Not caught off a net"), Score({ E::HitBat, Side, E::Caught }).IsWicket());
 
+	TestEqual(TEXT("A fielded ball cannot score again"), Score({ E::HitBat, E::Bounced, E::Fielded, Straight }).BatRuns, 0);
+	TestEqual(TEXT("A side-net run stands when fielded"), Score({ E::HitBat, Side, E::Fielded }).BatRuns, 1);
+
 	FHouseRules Strict;
 	Strict.bNetCatchIsOut = true;
 	Strict.bOneBounceCatchIsOut = true;

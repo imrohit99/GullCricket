@@ -24,6 +24,8 @@ enum class EDeliveryEventType : uint8
 	HitNet,
 	StumpsBroken,
 	Caught,
+	/** A fielder has the ball in hand, and it is not a catch. */
+	Fielded,
 	RunCompleted,
 	RunOut
 };

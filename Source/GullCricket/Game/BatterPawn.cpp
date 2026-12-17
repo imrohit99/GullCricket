@@ -29,7 +29,7 @@ ABatterPawn::ABatterPawn()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
-	Camera->SetRelativeLocationAndRotation(FVector(-470.f, 25.f, 250.f), FRotator(-9.f, 0.f, 0.f));
+	Camera->SetRelativeLocationAndRotation(FVector(-560.f, 25.f, 300.f), FRotator(-11.f, 0.f, 0.f));
 	Camera->SetFieldOfView(62.f);
 
 	// A right-hander stands on the leg side of the ball, side-on.
@@ -56,12 +56,11 @@ ABatterPawn::ABatterPawn()
 void ABatterPawn::BeginPlay()
 {
 	Super::BeginPlay();
-	const FLinearColor Shirt(0.04f, 0.2f, 0.75f);
 	const FLinearColor Helmet(0.02f, 0.06f, 0.25f);
 	const FLinearColor Pads(0.8f, 0.8f, 0.78f);
 	const FLinearColor Willow(0.75f, 0.55f, 0.3f);
 	const FLinearColor Grip(0.05f, 0.05f, 0.05f);
-	const FLinearColor Colors[] = { Shirt, Helmet, Pads, Pads, Willow, Grip };
+	const FLinearColor Colors[] = { FLinearColor::White, Helmet, Pads, Pads, Willow, Grip };
 	for (int32 Index = 0; Index < Body.Num(); ++Index)
 	{
 		GullShapes::Paint(Body[Index], Colors[Index]);
@@ -87,6 +86,9 @@ void ABatterPawn::CreateControls()
 	PlayLoftedAction = MakeAction(TEXT("IA_PlayLofted"), EInputActionValueType::Boolean);
 	LoftAction = MakeAction(TEXT("IA_Loft"), EInputActionValueType::Boolean);
 	RestartAction = MakeAction(TEXT("IA_Restart"), EInputActionValueType::Boolean);
+	BatFirstAction = MakeAction(TEXT("IA_BatFirst"), EInputActionValueType::Boolean);
+	BowlFirstAction = MakeAction(TEXT("IA_BowlFirst"), EInputActionValueType::Boolean);
+	SkipAction = MakeAction(TEXT("IA_Skip"), EInputActionValueType::Boolean);
 	Controls = NewObject<UInputMappingContext>(this, TEXT("IMC_Batting"));
 
 	auto MapAim = [this](const FKey& Key, bool bVertical, bool bNegative)
@@ -123,6 +125,12 @@ void ABatterPawn::CreateControls()
 	Controls->MapKey(LoftAction, EKeys::RightShift);
 	Controls->MapKey(RestartAction, EKeys::R);
 	Controls->MapKey(RestartAction, EKeys::Gamepad_FaceButton_Top);
+	Controls->MapKey(BatFirstAction, EKeys::One);
+	Controls->MapKey(BatFirstAction, EKeys::Gamepad_DPad_Left);
+	Controls->MapKey(BowlFirstAction, EKeys::Two);
+	Controls->MapKey(BowlFirstAction, EKeys::Gamepad_DPad_Right);
+	Controls->MapKey(SkipAction, EKeys::Enter);
+	Controls->MapKey(SkipAction, EKeys::Gamepad_Special_Right);
 }
 
 void ABatterPawn::PawnClientRestart()
@@ -157,6 +165,9 @@ void ABatterPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 	Input->BindAction(LoftAction, ETriggerEvent::Triggered, this, &ABatterPawn::HandleLoftHeld);
 	Input->BindAction(LoftAction, ETriggerEvent::Completed, this, &ABatterPawn::HandleLoftHeld);
 	Input->BindAction(RestartAction, ETriggerEvent::Started, this, &ABatterPawn::HandleRestart);
+	Input->BindAction(BatFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBatFirst);
+	Input->BindAction(BowlFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBowlFirst);
+	Input->BindAction(SkipAction, ETriggerEvent::Started, this, &ABatterPawn::HandleSkip);
 }
 
 void ABatterPawn::HandleAim(const FInputActionValue& Value)
@@ -200,6 +211,31 @@ void ABatterPawn::HandleLoftHeld(const FInputActionValue& Value)
 void ABatterPawn::HandleRestart()
 {
 	OnRestart.ExecuteIfBound();
+}
+
+void ABatterPawn::HandleBatFirst()
+{
+	OnChoice.ExecuteIfBound(true);
+}
+
+void ABatterPawn::HandleBowlFirst()
+{
+	OnChoice.ExecuteIfBound(false);
+}
+
+void ABatterPawn::HandleSkip()
+{
+	OnSkip.ExecuteIfBound();
+}
+
+void ABatterPawn::SetShirt(const FLinearColor& Color)
+{
+	GullShapes::Paint(Body[0], Color);
+}
+
+void ABatterPawn::ShowAim(bool bShow)
+{
+	AimArrow->SetVisibility(bShow);
 }
 
 void ABatterPawn::PlaySwing(const FVector2D& InAim, bool bLofted, float LeadSeconds)
