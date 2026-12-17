@@ -1,9 +1,9 @@
-# StarterGame
+# GullCricket
 
 A minimal Unreal Engine 5.9 C++ project for macOS on Apple silicon.
 
-- `StarterGame.uproject`: project file. Open it with Unreal Editor.
-- `Source/`: C++ code. The main module is `Source/StarterGame`.
+- `GullCricket.uproject`: project file. Open it with Unreal Editor.
+- `Source/`: C++ code. The main module is `Source/GullCricket`.
 - `Config/`: project settings.
 - `Content/`: assets. Binary assets are stored with Git LFS.
 
@@ -18,5 +18,5 @@ This assumes the launcher's default install location. Change `UE` if yours diffe
 
 ```bash
 UE="/Users/Shared/Epic Games/UE_5.9"
-"$UE/Engine/Build/BatchFiles/Mac/Build.sh" StarterGameEditor Mac Development -project="$PWD/StarterGame.uproject"
+"$UE/Engine/Build/BatchFiles/Mac/Build.sh" GullCricketEditor Mac Development -project="$PWD/GullCricket.uproject"
 ```

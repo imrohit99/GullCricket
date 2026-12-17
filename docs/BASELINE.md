@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: proposed on 16 December 2026, waiting for approval. No gameplay code has been written.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestone 1 is in progress.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 
@@ -12,7 +12,7 @@ The proposal is a single-player match against the computer: 6 a side, 6 overs an
 | 2 | Which camera? | Behind the batter, slightly raised, so you can judge line and length. |
 | 3 | Bat only, or bowl too? | Bat only in the first playable version, then add bowling. |
 | 4 | What happens when a batter is out? | They leave, as in normal cricket. The alternative is batting in pairs and losing 5 runs per wicket. |
-| 5 | What is the game called? | Pick a name now. Renaming the `StarterGame` project gets harder as code and assets grow. |
+| 5 | What is the game called? | Pick a name now. Renaming the `GullCricket` project gets harder as code and assets grow. |
 
 The house rules below also have defaults you can change. They will be settings, so changing one later is cheap.
 
@@ -111,7 +111,7 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 
 | C++ class | Job |
 |---|---|
-| `UHouseRules` (data asset) | Every rule and number above, editable without code |
+| `UHouseRulesAsset`, `FHouseRules` | Every rule and number above, editable without code |
 | `FDeliveryEvent`, `FDeliveryResult` | What happened on a ball, and what it was worth |
 | `FBoxCricketRules` | Turns events into a result. Uses no world, actors or graphics |
 | `FInningsState`, `FMatchState` | Score, wickets, overs, strike, target and player figures |

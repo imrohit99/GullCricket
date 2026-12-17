@@ -1,12 +1,12 @@
 using UnrealBuildTool;
 
-public class StarterGameTarget : TargetRules
+public class GullCricketTarget : TargetRules
 {
-	public StarterGameTarget(TargetInfo Target) : base(Target)
+	public GullCricketTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("StarterGame");
+		ExtraModuleNames.Add("GullCricket");
 	}
 }

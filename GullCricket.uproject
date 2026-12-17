@@ -2,10 +2,10 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "Starter C++ project",
+	"Description": "Box cricket game",
 	"Modules": [
 		{
-			"Name": "StarterGame",
+			"Name": "GullCricket",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}
