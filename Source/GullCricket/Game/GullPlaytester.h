@@ -48,7 +48,7 @@ private:
 		/** Biggest release error when bowling, in seconds. */
 		float BowlingError = 0.12f;
 		bool bFiddlesWithRules = false;
-		/** Plays every ball along the ground through the covers. */
+		/** Aims every ball along the ground through the covers, however the keys are pressed. */
 		bool bCoverDrives = false;
 	};
 
@@ -69,6 +69,7 @@ private:
 	void CheckScreen();
 	void CheckPlaces();
 	void CheckJoints();
+	void CheckShot(float DeltaSeconds);
 	void Expect(bool bOk, const FString& Problem);
 	void NoteFinish();
 	void Finish();
@@ -109,6 +110,22 @@ private:
 	float ClockLimit = 0.f;
 	TMap<FString, int32> Problems;
 	TMap<FString, int32> Seen;
+
+	/** How the batter's body looked on the last frame, in the body's own space. */
+	TMap<FName, FVector> LastBones;
+	FVector LastToe = FVector::ZeroVector;
+	/** Where the feet were when this shot met the ball. */
+	FVector FrontFootAtContact = FVector::ZeroVector;
+	FVector BackFootAtContact = FVector::ZeroVector;
+	/** Seconds since the key was pressed, or below 0 when there is no shot. */
+	float ShotSeconds = -1.f;
+	/** The same, kept while the checks are off, to tell a new shot from one that carried on. */
+	float LastSwing = -1.f;
+	float ClosestToBall = 1000.f;
+	bool bShotJudged = false;
+	/** The most and least of everything measured in a shot, with the ball it happened on. */
+	TMap<FString, FString> ShotNotes;
+	TMap<FString, float> ShotExtremes;
 
 	/** The furthest each joint has gone, as who, joint and direction. */
 	TMap<FString, float> JointExtremes;

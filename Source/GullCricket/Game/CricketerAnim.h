@@ -91,6 +91,11 @@ private:
 	float JogTime = 0.f;
 	/** Which side of the bat handle each hand holds, in radians. */
 	double RightRoll = 0.0;
+	/** How far a grip may turn round the handle this frame, in radians. */
+	double GripTurn = 0.2;
+	/** Which way each elbow points while gripping, so it cannot flip over in one frame. */
+	FVector RightElbowWay = FVector::ZeroVector;
+	FVector LeftElbowWay = FVector::ZeroVector;
 	double LeftRoll = 0.0;
 };
 

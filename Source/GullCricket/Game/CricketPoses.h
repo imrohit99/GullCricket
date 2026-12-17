@@ -35,9 +35,9 @@ namespace CricketPoses
 
 	/**
 	 * The whole shot, starting from how the batter stands now. Time runs from 0, meets the ball at Lead, and settles about a second later.
-	 * Angle is the aim in degrees off straight, and positive is the off side.
+	 * Angle is the aim in degrees off straight, and positive is the off side. FromTimeToBall is how ready From was, as for GettingReady.
 	 */
-	FBatting Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted, float Reach = 0.f);
+	FBatting Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted, float Reach = 0.f, float FromTimeToBall = 0.15f);
 
 	/** Leaning on the bat at the bowler's end. */
 	FBatting WaitingWithBat();

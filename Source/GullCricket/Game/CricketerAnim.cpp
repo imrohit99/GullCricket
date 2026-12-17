@@ -50,6 +50,8 @@ void FCricketerAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSe
 	Idle = Anim->Idle;
 	Jog = Anim->Jog;
 	Time = Time == 0.f ? Anim->StartTime : Time + DeltaSeconds;
+	// About two turns a second, and never stuck at a standstill.
+	GripTurn = FMath::Max(12.0 * DeltaSeconds, 0.02);
 	JogTime = Pose.Run > 0.f ? JogTime + DeltaSeconds * 1.25f : 0.f;
 }
 
@@ -90,6 +92,7 @@ namespace
 	constexpr double MostWristBend = 1.1;
 	constexpr double MostWristTurn = 0.6;
 	constexpr double MostAnkleTurn = 0.45;
+	constexpr double MostAnkleBend = 0.95;
 	constexpr double MostLookTurn = 1.5;
 
 	const TCHAR* const PelvisBone = TEXT("Bip01-Pelvis");
@@ -138,7 +141,11 @@ namespace
 		}
 
 		/** Bends a limb so its end reaches a point. The end keeps its place on the limb, as a relaxed hand or foot does. */
-		void Reach(const TCHAR* Root, const TCHAR* Joint, const TCHAR* End, const FVector& Target, const FVector& BendTowards, float Weight)
+		/**
+		 * Memory, when given, keeps which way the joint pointed last frame, and lets it turn at most MostTurn radians from there.
+		 * Without it, a joint can flip to the other side in one frame when its hint lines up with the limb.
+		 */
+		void Reach(const TCHAR* Root, const TCHAR* Joint, const TCHAR* End, const FVector& Target, const FVector& InBendTowards, float Weight, FVector* Memory = nullptr, double MostTurn = 0.0)
 		{
 			const FCompactPoseBoneIndex RootBone = Find(Root);
 			const FCompactPoseBoneIndex JointBone = Find(Joint);
@@ -158,6 +165,29 @@ namespace
 			const double Closest = FMath::Sqrt(FMath::Square(UpperLength) + FMath::Square(LowerLength) - 2.0 * UpperLength * LowerLength * FMath::Cos(PI - MostFold));
 			const FVector Out = Goal - A.GetLocation();
 			Goal = A.GetLocation() + Out.GetSafeNormal() * FMath::Max(Out.Size(), Closest);
+			FVector BendTowards = InBendTowards;
+			if (Memory)
+			{
+				const FVector Line = (Goal - A.GetLocation()).GetSafeNormal();
+				const FVector Wanted = (BendTowards - Line * (BendTowards | Line)).GetSafeNormal();
+				const FVector Before = (*Memory - Line * (*Memory | Line)).GetSafeNormal();
+				FVector Now = Wanted;
+				if (!Wanted.IsNearlyZero() && !Before.IsNearlyZero())
+				{
+					const double Angle = FMath::Acos(FMath::Clamp(Before | Wanted, -1.0, 1.0));
+					if (Angle > MostTurn)
+					{
+						const FVector Axis = (Before ^ Wanted).GetSafeNormal();
+						Now = Axis.IsNearlyZero() ? Before : Before.RotateAngleAxisRad(MostTurn, Axis);
+					}
+				}
+				else if (Wanted.IsNearlyZero())
+				{
+					Now = Before;
+				}
+				*Memory = Now;
+				BendTowards = Now * BendTowards.Size();
+			}
 			const FVector Bend = (A.GetLocation() + Goal) * 0.5 + BendTowards;
 			AnimationCore::SolveTwoBoneIK(A, B, C, Bend, Goal, false, 1.0, 1.0);
 			KeepHinge(A, B, C);
@@ -198,7 +228,7 @@ namespace
 			float Angle = 0.f;
 			FQuat::FindBetweenNormals(Now, Towards).ToAxisAndAngle(Axis, Angle);
 			// Shoulders lift and come forwards much further than they drop.
-			const float Share = Towards.Z > Now.Z ? 0.24f : 0.1f;
+			const float Share = FMath::Lerp(0.1f, 0.24f, FMath::SmoothStep(-0.15f, 0.15f, static_cast<float>(Towards.Z - Now.Z)));
 			Turn(Side.Clavicle, FQuat(Axis, FMath::Min(Angle * Share, FMath::DegreesToRadians(22.f)) * FMath::Clamp(Weight, 0.f, 1.f)));
 		}
 
@@ -248,7 +278,7 @@ namespace
 		 * Closes a hand round a handle at this point. The index finger is on the side nearer the blade, as on any bat or hammer.
 		 * A hand can hold a handle from any side, so this picks the side that is easiest on the wrist. Roll remembers it between frames.
 		 */
-		void Grip(const FSide& Side, const FVector& Point, const FVector& TowardsBlade, const FVector& Elbow, float Weight, double& Roll)
+		void Grip(const FSide& Side, const FVector& Point, const FVector& TowardsBlade, const FVector& Elbow, float Weight, double& Roll, double MostChange, FVector& ElbowWay)
 		{
 			if (Weight <= 0.f)
 			{
@@ -301,11 +331,12 @@ namespace
 					}
 				}
 			}
-			Roll = FMath::UnwindRadians(Best);
+			// A hand cannot spin round the handle in an instant, so it turns towards the best grip over a few frames.
+			Roll = FMath::UnwindRadians(Roll + FMath::Clamp(FMath::UnwindRadians(Best - Roll), -MostChange, MostChange));
 
 			FVector Wrist;
 			const FQuat Hand = Place(Roll, Wrist);
-			Reach(Side.UpperArm, Side.LowerArm, Side.Hand, Wrist, Elbow, Weight);
+			Reach(Side.UpperArm, Side.LowerArm, Side.Hand, Wrist, Elbow, Weight, &ElbowWay, MostChange);
 			FTransform Held = Get(Find(Side.Hand));
 			Held.SetRotation(FQuat::Slerp(Held.GetRotation(), Hand, FMath::Min(Weight, 1.f)));
 			Set(Find(Side.Hand), Held);
@@ -348,6 +379,16 @@ namespace
 			// The shin points down, so turning about it is turning the other way about up.
 			const double Sense = Shin.GetAxisX().Z < 0.0 ? 1.0 : -1.0;
 			Foot.SetRotation((FQuat(Up, Excess * Sense) * Foot.GetRotation()).GetNormalized());
+			// Turning about up is not quite turning about a slanted shin, so check again, and let the sole lift if the ankle bends too far.
+			const FQuat Straight = Shin * Standing;
+			(Shin.Inverse() * Foot.GetRotation() * Standing.Inverse()).ToSwingTwist(FVector::ForwardVector, Swing, Twist);
+			const double Twisted = FMath::Abs(FMath::UnwindRadians(2.0 * FMath::Atan2(Twist.X, Twist.W)));
+			const double Bent = Swing.GetAngle() > PI ? 2.0 * PI - Swing.GetAngle() : Swing.GetAngle();
+			const double Allowed = FMath::Min(Bent > MostAnkleBend ? MostAnkleBend / Bent : 1.0, Twisted > MostAnkleTurn * 1.3 ? MostAnkleTurn * 1.3 / Twisted : 1.0);
+			if (Allowed < 1.0)
+			{
+				Foot.SetRotation(FQuat::Slerp(Straight, Foot.GetRotation(), Allowed).GetNormalized());
+			}
 			Set(Ankle, Foot);
 		}
 
@@ -442,8 +483,8 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	{
 		const bool bRight = Foot.Side.Sign > 0.0;
 		const float Heel = bRight ? Pose.RightHeel : Pose.LeftHeel;
-		// Standing up on the toes lifts the ankle and tips the foot forwards.
-		Foot.Planned.AddToTranslation((bRight ? Pose.RightFoot : Pose.LeftFoot) + Up * (FMath::Sin(FMath::DegreesToRadians(Heel)) * 15.0));
+		// Standing up on the toes lifts the ankle and tips the foot forwards. Rocking back on the heel hardly moves it.
+		Foot.Planned.AddToTranslation((bRight ? Pose.RightFoot : Pose.LeftFoot) + Up * (FMath::Sin(FMath::DegreesToRadians(Heel)) * (Heel > 0.f ? 15.0 : 3.0)));
 		const FQuat Toes = Degrees(Up, -0.7f * (bRight ? Pose.RightTurn : Pose.LeftTurn));
 		Foot.Planned.SetRotation(Toes * Degrees(Right, Heel) * Foot.Planned.GetRotation());
 	}
@@ -456,6 +497,19 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	Body.Set(Pelvis, Hips);
 	if (Pose.Planted > 0.f)
 	{
+		// Sink until both feet can be reached without locking a knee. Otherwise a planted foot would be dragged along the ground.
+		double Sink = 0.0;
+		for (const FFootPlan& Foot : Feet)
+		{
+			const FVector Root = Body.Place(Foot.Side.Thigh);
+			const FVector Knee = Body.Place(Foot.Side.Calf);
+			const double Longest = (FVector::Dist(Root, Knee) + FVector::Dist(Knee, Body.Place(Foot.Side.Foot))) * 0.985;
+			const FVector Gap = Foot.Planned.GetLocation() - Root;
+			const double Drop = FMath::Sqrt(FMath::Max(0.0, FMath::Square(Longest) - Gap.SizeSquared2D()));
+			Sink = FMath::Max(Sink, -Gap.Z - Drop);
+		}
+		Hips.AddToTranslation(-Up * (FMath::Min(Sink, 30.0) * FMath::Min(Pose.Planted, 1.f) * (1.f - FMath::Clamp(Pose.Run, 0.f, 1.f))));
+		Body.Set(Pelvis, Hips);
 		for (const FFootPlan& Foot : Feet)
 		{
 			// Knees point between the feet and the hips.
@@ -475,9 +529,23 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	const FVector Sideways = Facing.RotateVector(Right);
 	const FVector Ahead = Facing.RotateVector(Front);
 	const FQuat Bend = Degrees(Up, -Pose.Twist / 3.f) * Degrees(Ahead, Pose.Tilt / 3.f) * Degrees(Sideways, (Pose.Lean + Breath) / 3.f);
+	// The thighs hang from the spine in this skeleton, so put the legs back afterwards or the feet would slide.
+	TArray<TPair<FCompactPoseBoneIndex, FTransform>, TInlineAllocator<6>> Legs;
+	for (const FSide* Side : { &RightSide, &LeftSide })
+	{
+		for (const TCHAR* Bone : { Side->Thigh, Side->Calf, Side->Foot })
+		{
+			const FCompactPoseBoneIndex Index = Body.Find(Bone);
+			Legs.Emplace(Index, Body.Get(Index));
+		}
+	}
 	for (const TCHAR* Bone : { TEXT("Bip01-Spine"), TEXT("Bip01-Spine1"), TEXT("Bip01-Spine2") })
 	{
 		Body.Turn(Bone, Bend);
+	}
+	for (const TPair<FCompactPoseBoneIndex, FTransform>& Leg : Legs)
+	{
+		Body.Set(Leg.Key, Leg.Value);
 	}
 
 	// Eyes on the ball. The neck does part of the work, and neither turns further than a person can.
@@ -512,8 +580,8 @@ bool FCricketerAnimProxy::Evaluate(FPoseContext& Output)
 	Body.Shrug(LeftSide, Pose.LeftHand, FMath::Max(Pose.LeftReach, Pose.LeftGrip));
 	Body.Reach(RightSide.UpperArm, RightSide.LowerArm, RightSide.Hand, Pose.RightHand, Pose.RightElbow, Pose.RightReach);
 	Body.Reach(LeftSide.UpperArm, LeftSide.LowerArm, LeftSide.Hand, Pose.LeftHand, Pose.LeftElbow, Pose.LeftReach);
-	Body.Grip(RightSide, Pose.RightHand, Pose.GripAxis, Pose.RightElbow, Pose.RightGrip, RightRoll);
-	Body.Grip(LeftSide, Pose.LeftHand, Pose.GripAxis, Pose.LeftElbow, Pose.LeftGrip, LeftRoll);
+	Body.Grip(RightSide, Pose.RightHand, Pose.GripAxis, Pose.RightElbow, Pose.RightGrip, RightRoll, GripTurn, RightElbowWay);
+	Body.Grip(LeftSide, Pose.LeftHand, Pose.GripAxis, Pose.LeftElbow, Pose.LeftGrip, LeftRoll, GripTurn, LeftElbowWay);
 	Body.EaseWrist(RightSide);
 	Body.EaseWrist(LeftSide);
 	Body.Curl(RightSide, FMath::Max(Pose.RightCurl, Pose.RightGrip * 0.95f));

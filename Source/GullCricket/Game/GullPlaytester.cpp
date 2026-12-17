@@ -74,6 +74,8 @@ bool AGullPlaytester::SetStyle(const FString& Name)
 	else if (Name == TEXT("WildBowler")) { Style.BowlingError = 0.5f; Style.Choice = 2; }
 	else if (Name == TEXT("CoverDriver")) { Style.Choice = 1; Style.Error = 0.f; Style.Early = 0.03f; Style.LoftChance = 0.f; Style.Run = ERun::Never; Style.bCoverDrives = true; }
 	else { return false; }
+	Style.bCoverDrives |= FParse::Param(FCommandLine::Get(), TEXT("GullCoverOnly"));
+	Style.LoftChance = Style.bCoverDrives ? 0.f : Style.LoftChance;
 	return true;
 }
 
@@ -167,7 +169,9 @@ void AGullPlaytester::Drive(float DeltaSeconds)
 		const FKey Key = Keys[Random.RandRange(0, UE_ARRAY_COUNT(Keys) - 1)];
 		// R and the pause menu can end the match, so press them only now and then or no match would finish.
 		const bool bRare = Key == EKeys::R || Key == EKeys::Escape || Key == EKeys::P;
-		if (!bRare || Random.FRand() < 0.01f)
+		const bool bAims = Key == EKeys::W || Key == EKeys::A || Key == EKeys::S || Key == EKeys::D || Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right || Key == EKeys::LeftShift;
+		const bool bKeepAim = bAims && Style.bCoverDrives && State.IsPlayerBatting() && State.Menu == EGullMenu::None;
+		if (!bKeepAim && (!bRare || Random.FRand() < 0.01f))
 		{
 			bRestarted |= Key == EKeys::R;
 			bSkipped |= Key == EKeys::Enter;
@@ -360,6 +364,15 @@ void AGullPlaytester::DriveBall()
 	const FDeliverySim& Sim = Game->Sim;
 	const EMatchPhase Phase = Game->State().Phase;
 
+	if (Style.bCoverDrives)
+	{
+		for (const FKey& Key : { EKeys::S, EKeys::A, EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::LeftShift })
+		{
+			Release(Key);
+		}
+		Press(EKeys::W);
+		Press(EKeys::D);
+	}
 	if (Style.Bat == EBat::Mash)
 	{
 		if (Frames % 3 == 0)
@@ -516,6 +529,7 @@ void AGullPlaytester::Check(float DeltaSeconds)
 	CheckScreen();
 	CheckPlaces();
 	CheckJoints();
+	CheckShot(DeltaSeconds);
 }
 
 void AGullPlaytester::CheckInnings(const FInningsState& Innings, const TCHAR* Name)
@@ -718,6 +732,148 @@ void AGullPlaytester::CheckJoints()
 	}
 }
 
+void AGullPlaytester::CheckShot(float DeltaSeconds)
+{
+	const ABoxCricketGameState& State = Game->State();
+	const UCricketerBody* Body = Game->Batter->GetBody();
+	const FDeliverySim& Sim = Game->Sim;
+	const bool bPlaying = State.Phase == EMatchPhase::BallLive || State.Phase == EMatchPhase::BallDead || State.Phase == EMatchPhase::RunUp;
+	if (!Body || !State.IsPlayerBatting() || !bPlaying || !Game->Batter->IsAtHome() || State.Menu != EGullMenu::None || DeltaSeconds <= 0.f || Sim.GetRunners().IsRunning())
+	{
+		LastBones.Reset();
+		ShotSeconds = -1.f;
+		return;
+	}
+
+	const FVector Arrives = Sim.GetPlaceAtBat();
+	auto Note = [&](const FString& What, float Value)
+	{
+		float* Most = ShotExtremes.Find(What);
+		if (!Most || Value > *Most)
+		{
+			ShotExtremes.Add(What, Value);
+			ShotNotes.Add(What, FString::Printf(TEXT("frame %lld, shot %.2f, ball %.0f across %.0f up, aim %.0f"), Frames, ShotSeconds, Arrives.Y, Arrives.Z, FMath::RadiansToDegrees(FMath::Atan2(Game->Batter->ReadAim().X, Game->Batter->ReadAim().Y))));
+		}
+	};
+
+	// The blade of the bat, from its shoulder to its toe.
+	const CricketPoses::FBatting& Held = Body->GetHeld();
+	const FTransform Place = Body->GetComponentTransform();
+	const FVector Blade = Place.TransformVectorNoScale(Held.Blade);
+	const FVector Shoulder = Place.TransformPosition(Held.Hands) + Blade * 22.f;
+	const FVector Toe = Place.TransformPosition(Held.Hands) + Blade * 76.f;
+	Note(TEXT("toe below the turf"), -Toe.Z);
+	Expect(Toe.Z > -1.f, TEXT("the bat went into the ground"));
+	if (FMath::Abs(Toe.X) < 4.f && FMath::Abs(Toe.Y) < GullBox::StumpHalfWidth && Toe.Z < GullBox::StumpHeight)
+	{
+		Expect(false, TEXT("the bat went through the stumps"));
+	}
+
+	// One shot, from the key to the next ball.
+	const float Swing = Game->Batter->GetSwingSeconds();
+	const bool bSwinging = Swing >= 0.f;
+	if (!bSwinging || Swing < LastSwing)
+	{
+		bShotJudged = false;
+		ClosestToBall = 1000.f;
+	}
+	ShotSeconds = Swing;
+	LastSwing = Swing;
+	// Only the cover drive has been fitted to video so far. Other shots turn it round, and are only counted.
+	const bool bCoverDrive = !Game->Batter->IsSwingLofted() && FMath::Abs(Game->Batter->GetSwingAngle() - 38.f) < 30.f;
+	const auto Check = [&](bool bOk, const FString& Problem)
+	{
+		if (bCoverDrive || !bSwinging)
+		{
+			Expect(bOk, Problem);
+		}
+		else if (!bOk)
+		{
+			Seen.FindOrAdd(TEXT("other shot: ") + Problem)++;
+		}
+	};
+	// Pressing long before the ball hurries the whole stride into the swing.
+	const bool bHurried = bSwinging && Game->Batter->GetSwingReadiness() > 0.35f;
+	const float SinceContact = ShotSeconds - Game->Batter->GetSwingLead();
+	if (bSwinging && FMath::Abs(SinceContact) < 0.07f)
+	{
+		// The bat crosses the ball between frames, so join up where it was and where it is.
+		for (float Between = 0.f; Between <= 1.f; Between += 0.1f)
+		{
+			const FVector To = LastBones.Num() ? FMath::Lerp(LastToe, Toe, Between) : Toe;
+			ClosestToBall = FMath::Min(ClosestToBall, static_cast<float>(FMath::PointDistToSegment(Arrives, Shoulder, To)));
+		}
+	}
+	const FName FrontAnkle(TEXT("Bip01-L-Foot"));
+	const FName BackAnkle(TEXT("Bip01-R-Foot"));
+	if (bSwinging && SinceContact >= 0.07f && !bShotJudged)
+	{
+		bShotJudged = true;
+		FrontFootAtContact = Body->GetBoneLocation(FrontAnkle);
+		BackFootAtContact = Body->GetBoneLocation(BackAnkle);
+		if (Sim.WasHit())
+		{
+			Seen.FindOrAdd(TEXT("shot that met the ball"))++;
+			const TCHAR* Where = Arrives.Y < -30.f ? TEXT("leg side") : Arrives.Y < 12.f ? TEXT("straight") : Arrives.Y < 45.f ? TEXT("off side") : TEXT("wide");
+			const TCHAR* High = Arrives.Z < 25.f ? TEXT("low") : Arrives.Z < 75.f ? TEXT("middling") : TEXT("high");
+			Seen.FindOrAdd(FString::Printf(TEXT("hit %s %s"), High, Where))++;
+			Note(FString::Printf(TEXT("bat missed the ball, %s %s"), High, Where), ClosestToBall);
+			// Half a blade and half a ball, and a little for the frames between.
+			Check(ClosestToBall < (Arrives.Y > 80.f ? 17.f : 12.f), TEXT("a ball was hit without the bat touching it"));
+			UE_LOG(LogPlaytest, Verbose, TEXT("SHOTLINE %.0f %.0f %.1f %.3f"), Arrives.Y, Arrives.Z, ClosestToBall, Sim.GetTimingError());
+		}
+		else
+		{
+			Seen.FindOrAdd(TEXT("shot that missed the ball"))++;
+		}
+	}
+	if (bShotJudged && SinceContact < 0.65f)
+	{
+		Note(TEXT("front foot slid"), FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact));
+		Note(TEXT("back foot slid"), FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact));
+		Note(TEXT("front foot off the ground"), Body->GetBoneLocation(FrontAnkle).Z);
+		Check(FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact) < 3.f && FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact) < 3.f, TEXT("a planted foot slid during the shot"));
+		if (FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact) >= 3.f || FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact) >= 3.f)
+		{
+			UE_LOG(LogPlaytest, Verbose, TEXT("SLID front %.1f back %.1f, swing %.3f, readiness %.2f, phase %s, frame %lld"), FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact), FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact), ShotSeconds, Game->Batter->GetSwingReadiness(), *UEnum::GetDisplayValueAsText(State.Phase).ToString(), Frames);
+		}
+	}
+	for (const FName& Ankle : { FrontAnkle, BackAnkle })
+	{
+		Note(TEXT("ankle below where it stands"), 10.f - Body->GetBoneLocation(Ankle).Z);
+		Expect(Body->GetBoneLocation(Ankle).Z > 7.f, TEXT("a foot went into the ground"));
+	}
+
+	// Nothing may jump from one frame to the next. Speeds are in cm/s.
+	const bool bSmooth = LastBones.Num() > 0 && DeltaSeconds < 0.04f;
+	for (const TCHAR* Name : { TEXT("Bip01-Head"), TEXT("Bip01-Pelvis"), TEXT("Bip01-L-Forearm"), TEXT("Bip01-R-Forearm"), TEXT("Bip01-L-Hand"), TEXT("Bip01-R-Hand"), TEXT("Bip01-L-Calf"), TEXT("Bip01-R-Calf"), TEXT("Bip01-L-Foot"), TEXT("Bip01-R-Foot") })
+	{
+		const FName Bone(Name);
+		const FVector Now = Body->GetBoneLocation(Bone);
+		if (bSmooth)
+		{
+			const TCHAR* When = ShotSeconds < 0.f ? TEXT("waiting") : SinceContact < 0.2f ? TEXT("hitting") : TEXT("after");
+			const float Speed = FVector::Dist(Now, LastBones.FindRef(Bone)) / DeltaSeconds;
+			Note(FString::Printf(TEXT("speed %s %s"), When, Name + 6), Speed);
+			// A drive moves the hands at about 7 metres a second. Anything much quicker is a joint snapping across.
+			const float Most = bHurried ? 2500.f : SinceContact < 0.2f ? 1000.f : 550.f;
+			// At high frame rates, a couple of centimetres of wobble looks like speed.
+			Check(Speed < Most || Speed * DeltaSeconds < 3.f, FString::Printf(TEXT("the batter's %s jumped while %s"), Name + 6, When));
+			if (Speed >= Most && Speed * DeltaSeconds >= 3.f)
+			{
+				UE_LOG(LogPlaytest, Verbose, TEXT("JUMP %s %.0f cm/s, %.1f cm, swing %.3f, readiness %.2f, frame %lld"), Name + 6, Speed, Speed * DeltaSeconds, ShotSeconds, Game->Batter->GetSwingReadiness(), Frames);
+			}
+		}
+		LastBones.Add(Bone, Now);
+	}
+	LastToe = Toe;
+	if (bSwinging)
+	{
+		auto At = [&](const TCHAR* Bone) { const FVector Spot = Place.InverseTransformPosition(Body->GetBoneLocation(FName(Bone))); return FString::Printf(TEXT("%.0f %.0f %.0f"), Spot.X, Spot.Y, Spot.Z); };
+		UE_LOG(LogPlaytest, Verbose, TEXT("SHOTTRACE %lld %.3f ball %.0f hips %s front %s knee %s back %s elbows %s, %s hands %s, %s"), Frames, SinceContact, Arrives.Y, *At(TEXT("Bip01-Pelvis")), *At(TEXT("Bip01-L-Foot")), *At(TEXT("Bip01-L-Calf")), *At(TEXT("Bip01-R-Foot")), *At(TEXT("Bip01-L-Forearm")), *At(TEXT("Bip01-R-Forearm")), *At(TEXT("Bip01-L-Hand")), *At(TEXT("Bip01-R-Hand")));
+	}
+}
+
 void AGullPlaytester::NoteFinish()
 {
 	const ABoxCricketGameState& State = Game->State();
@@ -766,6 +922,11 @@ void AGullPlaytester::Finish()
 		Joints += FString::Printf(TEXT("%s %.0f; "), *Pair.Key, Pair.Value);
 	}
 	UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST JOINTS [%s] %s"), *StyleName, *Joints);
+	ShotExtremes.KeySort(TLess<FString>());
+	for (const TPair<FString, float>& Pair : ShotExtremes)
+	{
+		UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST SHOT [%s] %s %.1f (%s)"), *StyleName, *Pair.Key, Pair.Value, *ShotNotes.FindRef(Pair.Key));
+	}
 	for (const TPair<FString, int32>& Pair : Problems)
 	{
 		UE_LOG(LogPlaytest, Display, TEXT("PLAYTEST COUNT [%s] %s: %d frames"), *StyleName, *Pair.Key, Pair.Value);

@@ -3,6 +3,8 @@
 #   Scripts/playtest.sh                        every style at 60 frames a second
 #   Scripts/playtest.sh Chaos 5 20             one style, 5 matches, at 20 frames a second
 #   Scripts/playtest.sh Chaos 5 20 3 "gull.Overs 1"    the same with seed 3 and a console command
+#   Scripts/playtest.sh --cover                every style, but every shot is a cover drive along the ground
+# GULL_FLAGS adds to the game's command line, such as GULL_FLAGS=-GullCoverOnly for one style.
 cd "$(dirname "$0")/.." || exit 1
 UE="/Users/Shared/Epic Games/UE_5.9"
 OUT="$PWD/Saved/Playtest"
@@ -12,7 +14,7 @@ FAILED=0
 run() {
 	local log="$OUT/$1-fps$3-seed$4.log"
 	"$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/GullCricket.uproject" -game -nullrhi -nosound -nosplash -unattended \
-		-benchmark -fps="$3" -GullPlaytest="$1" -GullMatches="$2" -GullSeed="$4" -ExecCmds="$5" -abslog="$log" > /dev/null 2>&1 &
+		-benchmark -fps="$3" -GullPlaytest="$1" -GullMatches="$2" -GullSeed="$4" -ExecCmds="$5" $GULL_FLAGS -abslog="$log" > /dev/null 2>&1 &
 	local pid=$!
 	local waited=0
 	while kill -0 $pid 2> /dev/null; do
@@ -29,7 +31,23 @@ run() {
 	if grep -qE "Ensure condition|Fatal error|Assertion failed" "$log"; then FAILED=1; fi
 }
 
-if [ -n "$1" ]; then
+if [ "$1" = "--cover" ]; then
+	GULL_FLAGS="-GullCoverOnly"
+	for style in BatFirst Slogger Masher DoubleTapper Holder Greedy Ditherer Skipper Chaos; do
+		run $style 3 60 11 "gull.Overs 3"
+	done
+	run Restarter 8 60 11 "gull.Overs 1"
+	run Pauser 3 60 11 "gull.Overs 2"
+	run MenuFiddler 6 60 11 "gull.Overs 1"
+	run CoverDriver 12 60 12 "gull.Overs 6"
+	run BatFirst 2 60 17 ""
+	run Chase 2 60 18 ""
+	run BatFirst 2 5 13 "gull.Overs 2"
+	run BatFirst 2 20 14 "gull.Overs 2"
+	run BatFirst 2 30 15 "gull.Overs 2"
+	run BatFirst 2 240 16 "gull.Overs 2"
+	run Chaos 12 30 19 "gull.Overs 1"
+elif [ -n "$1" ]; then
 	run "$1" "${2:-3}" "${3:-60}" "${4:-1}" "$5"
 else
 	for style in BatFirst Chase Slogger Leaver Masher DoubleTapper Holder Greedy Ditherer Skipper WildBowler Chaos; do

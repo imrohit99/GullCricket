@@ -51,6 +51,16 @@ public:
 	/** Strides out and lifts the bat in time for the ball, towards its line. Give a long time when no ball is coming. */
 	void SetTimeToBall(float Seconds, float Line);
 	void ResetStance();
+
+	/** Seconds since the shot began, or below 0 between shots. */
+	float GetSwingSeconds() const { return SwingTime; }
+	/** How long before the ball the shot began. */
+	float GetSwingReadiness() const { return ReadyFor; }
+	/** Seconds from the key to the bat reaching the ball, as it looks. */
+	float GetSwingLead() const { return SwingLead; }
+	/** Degrees off straight, positive to the off side. */
+	float GetSwingAngle() const { return SwingYaw; }
+	bool IsSwingLofted() const { return bSwingLofted; }
 	bool IsAtHome() const;
 
 	/** Moves the batter along the pitch while they run. The camera stays where it is. */

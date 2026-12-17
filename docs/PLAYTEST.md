@@ -4,6 +4,30 @@ Tested on 16 December 2026, on milestones 1 to 3: batting, fielding, a full matc
 
 **Result:** seven bugs found and fixed. After the fixes, the full set of playtests ran again with no problems: 69 matches, 2,143 balls and about 4 hours 20 minutes of play. The 19 automated tests pass too.
 
+## The cover drive, tested on 17 December 2026
+
+`Scripts/playtest.sh --cover` plays every style, but every shot is a cover drive along the ground. `-GullCoverOnly` does the same for one style. As well as the usual checks, it now watches the shot itself on every frame:
+
+- the bat passes within half a blade of the ball whenever the ball is hit
+- planted feet stay where they landed until the batter stands up
+- no hand, elbow, knee, foot, hip or head jumps from one frame to the next
+- the bat never goes into the ground or through the stumps
+
+It logs the worst of each as `PLAYTEST SHOT`, with the frame and the ball's line, so a bad ball can be found and recorded.
+
+| # | What went wrong | Fix |
+|---|---|---|
+| 1 | Balls well outside off stump were hit with the bat up to 33 cm away, and wide ones up to 87 cm. | The batter steps, leans and reaches to the line of the ball, and slants the bat for the widest. |
+| 2 | Planted feet slid up to 15 cm during the shot. The thighs hang from the spine in this skeleton, so bending the back dragged the legs. This affected every player. | The legs are put back after the back bends, and the hips sink if a foot is out of reach. |
+| 3 | On very wide balls the back ankle bent too far, and an elbow snapped across. | Ankles ease off at their limit, and the hands come back in front of the body. |
+| 4 | Pressing far too early rushed the whole stride into 0.12 seconds, a blur. | A swing that is a certain miss takes a little longer. |
+| 5 | Lofted drives lost the step to the ball, so the front foot slid 25 cm. | The step is kept on lofted shots too. |
+| 6 | A hand could switch its grip, or a shoulder shrug, in one frame. | Grips turn and shrugs change smoothly. |
+
+After the fixes, the cover drive set played 70 matches and 2,724 balls with one problem left: at 240 frames a second, an elbow can still move 4 cm in one frame while the bat is lifted. At normal frame rates it cannot be seen. The normal set played 92 matches and 2,166 balls with the same single problem. The 20 automated tests pass.
+
+Pulls, straight drives and leg-side shots still turn the cover drive round, so their hands and elbows can jerk. The playtester counts those as "other shot" and does not fail them, until each has its own shot.
+
 ## Milestone 4, tested later the same day
 
 Bowling, the toss, menus, pausing, the eliminator and the new characters were playtested with four more styles:

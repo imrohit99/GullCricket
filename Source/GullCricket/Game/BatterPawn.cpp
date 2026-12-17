@@ -253,7 +253,10 @@ void ABatterPawn::ResetStance()
 void ABatterPawn::PlaySwing(const FVector2D& InAim, bool bLofted, float LeadSeconds)
 {
 	SwingTime = 0.f;
-	SwingLead = FMath::Max(LeadSeconds, 0.01f);
+	// A swing far too early for the ball is a miss whatever happens. Rather than rush the whole stride into a blur, take a little longer over it.
+	constexpr float SureMiss = 0.15f;
+	const float Early = ReadyFor - LeadSeconds - SureMiss;
+	SwingLead = FMath::Max(LeadSeconds + FMath::Max(Early, 0.f) * 0.6f, 0.01f);
 	SwingYaw = FMath::Clamp(FBattingModel::AimToAngle(InAim), -100.f, 100.f);
 	bSwingLofted = bLofted;
 }
@@ -292,7 +295,7 @@ void ABatterPawn::Tick(float DeltaSeconds)
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
-		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted, Reach), 0.f, true);
+		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted, Reach, ReadyFor), 0.f, true);
 		return;
 	}
 	// Straight after the ball, or once it has gone by, settle back without a jump.

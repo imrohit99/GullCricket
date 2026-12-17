@@ -53,8 +53,8 @@ public:
 	/** Seconds until the ball reaches the bat. Negative once it has gone past. */
 	float TimeToBat() const { return BatArrival - Ball.Time; }
 
-	/** How far to the off side the ball is when it reaches the bat. */
-	float GetLineAtBat() const { return LineAtBat; }
+	/** Where the ball is when it reaches the bat. */
+	const FVector& GetPlaceAtBat() const { return PlaceAtBat; }
 
 	bool CanRun() const;
 
@@ -95,7 +95,7 @@ private:
 	int32 RunsCompleted = 0;
 	float Leftover = 0.f;
 	float BatArrival = 0.f;
-	float LineAtBat = 0.f;
+	FVector PlaceAtBat = FVector::ZeroVector;
 	float HitTime = 0.f;
 	float ThrowReadyAt = 0.f;
 	float NextPlanAt = 0.f;

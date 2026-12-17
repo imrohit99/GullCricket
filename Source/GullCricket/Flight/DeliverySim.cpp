@@ -33,7 +33,7 @@ void FDeliverySim::Begin(const FDeliveryPlan& Plan, const FBattingTuning& InTuni
 
 	FBallState AtBat;
 	BatArrival = FBallFlight::PredictAtX(Ball, GullBox::ContactX, AtBat) ? AtBat.Time : MaxSecondsWithoutHit;
-	LineAtBat = BatArrival < MaxSecondsWithoutHit ? AtBat.Position.Y : 0.f;
+	PlaceAtBat = BatArrival < MaxSecondsWithoutHit ? AtBat.Position : Ball.Position;
 
 	if (Fielding)
 	{

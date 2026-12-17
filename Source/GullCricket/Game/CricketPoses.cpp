@@ -96,7 +96,7 @@ namespace
 		{ 0.350f, FVector(-1.f, -10.f, -17.f), 30.f, 72.f, 23.f, -13.f, -32.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 40.f, 32.f, FVector(52.f, 39.f, 117.f), FVector(0.38f, -0.08f, -0.92f), FVector(0.92f, 0.15f, 0.40f), FVector(-18.f, 16.f, 32.f), FVector(13.f, -26.f, -27.f), AtBat },
 		{ 0.650f, FVector(1.f, -10.f, -15.f), 27.f, 72.f, 23.f, -11.f, -32.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-51.f, 0.f, 0.f), 42.f, 32.f, FVector(52.f, 39.f, 123.f), FVector(0.34f, -0.04f, -0.94f), FVector(0.92f, 0.15f, 0.40f), FVector(-18.f, 16.f, 32.f), FVector(13.f, -26.f, -27.f), FVector(900.f, 700.f, 60.f) },
 		// Then up out of it: the bat drops down across the front pad, the back foot comes through, and the batter stands and watches.
-		{ 0.950f, FVector(6.f, -7.f, -9.f), 18.f, 52.f, 14.f, 0.f, -10.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-45.f, 0.f, 3.f), 40.f, 32.f, FVector(44.f, 28.f, 123.f), FVector(0.15f, 0.50f, -0.85f), FVector(0.95f, -0.10f, 0.15f), FVector(34.f, -16.f, 14.f), FVector(8.f, -24.f, -28.f), FVector(900.f, 700.f, 60.f) },
+		{ 0.950f, FVector(6.f, -7.f, -9.f), 18.f, 52.f, 14.f, 0.f, -10.f, FVector(12.f, 2.f, 0.f), 0.f, 40.f, FVector(-45.f, 0.f, 3.f), 40.f, 32.f, FVector(44.f, 28.f, 123.f), FVector(0.15f, 0.50f, -0.85f), FVector(0.95f, -0.10f, 0.15f), FVector(14.f, 2.f, 30.f), FVector(10.f, -26.f, -28.f), FVector(900.f, 700.f, 60.f) },
 		{ 1.250f, FVector(13.f, -3.f, -6.f), 11.f, 46.f, 10.f, -2.f, -4.f, FVector(12.f, 2.f, 0.f), 0.f, 38.f, FVector(-29.f, 0.f, 5.f), 30.f, 26.f, FVector(32.f, 23.f, 113.f), FVector(0.15f, 0.90f, -0.40f), FVector(0.95f, -0.10f, 0.15f), FVector(34.f, -16.f, -8.f), FVector(-6.f, -26.f, -26.f), FVector(900.f, 700.f, 60.f) },
 		{ 1.600f, FVector(17.f, -2.f, -5.f), 8.f, 40.f, 8.f, -2.f, 0.f, FVector(12.f, 2.f, 0.f), 0.f, 36.f, FVector(-15.f, 0.f, 1.f), 12.f, 18.f, FVector(20.f, 22.f, 101.f), FVector(0.20f, 0.85f, -0.50f), FVector(0.95f, -0.15f, 0.10f), FVector(34.f, -14.f, -14.f), FVector(-18.f, -24.f, -24.f), FVector(900.f, 700.f, 60.f) },
 		{ 2.100f, FVector(19.f, -1.f, -4.f), 7.f, 36.f, 8.f, 0.f, 0.f, FVector(12.f, 2.f, 0.f), 0.f, 34.f, FVector(-11.f, 0.f, 0.f), 0.f, 14.f, FVector(16.f, 21.f, 94.f), FVector(0.25f, 0.60f, -0.76f), FVector(0.95f, -0.15f, 0.20f), FVector(34.f, -14.f, -16.f), FVector(-22.f, -22.f, -24.f), FVector(900.f, 700.f, 60.f) },
@@ -158,9 +158,17 @@ namespace
 	FBatting Stretch(FBatting Key, float At, float Reach)
 	{
 		const float Out = Reach * Ease(-0.5f, -0.12f, At);
-		Key.Body.LeftFoot.Y += Out * 0.6f;
-		Key.Body.Hips.Y += Out * 0.4f;
-		Key.Hands.Y += Out * (1.f - 0.6f * Ease(0.65f, 1.3f, At));
+		Key.Body.LeftFoot.Y += Out * 0.55f;
+		Key.Body.Hips.Y += Out * 0.45f;
+		Key.Body.RightFoot.Y += Out * 0.16f;
+		// Past an easy reach, the bat slants out as well.
+		constexpr float Easy = 36.f;
+		constexpr float MiddleOfBlade = 50.f;
+		const float Hands = Out > Easy ? Easy + (Out - Easy) * 0.7f : Out;
+		const float Slant = (Out - Hands) / MiddleOfBlade * Ease(-0.12f, -0.03f, At) * (1.f - Ease(0.08f, 0.3f, At));
+		// Afterwards the hands come back in front of the body, wherever it has stepped to.
+		Key.Hands.Y += FMath::Lerp(Hands, Out * 0.45f, Ease(0.6f, 1.6f, At));
+		Key.Blade = (Key.Blade * FMath::Sqrt(1.f - Slant * Slant) + FVector(0.f, Slant, 0.f)).GetSafeNormal();
 		return Key;
 	}
 
@@ -242,7 +250,7 @@ float CricketPoses::ReachFor(float BallFromFeet)
 {
 	// The bat in the drive below comes down this far from the feet.
 	constexpr float BatLine = 37.f;
-	return FMath::Clamp(BallFromFeet - BatLine, -10.f, 36.f);
+	return FMath::Clamp(BallFromFeet - BatLine, -10.f, 125.f);
 }
 
 FBatting CricketPoses::GettingReady(float TimeToBall, float Reach)
@@ -251,19 +259,23 @@ FBatting CricketPoses::GettingReady(float TimeToBall, float Reach)
 	return Stretch(DriveAt(At), At, Reach);
 }
 
-FBatting CricketPoses::Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted, float Reach)
+FBatting CricketPoses::Shot(const FBatting& From, float Time, float Lead, float Angle, bool bLofted, float Reach, float FromTimeToBall)
 {
 	if (Time < Lead)
 	{
 		const float Alpha = Time / Lead;
-		const float At = FMath::Lerp(SwingStart, 0.f, Alpha);
+		// Pressed early, the rest of the stride and backlift is hurried through on the way to the ball.
+		const float At = FMath::Lerp(FMath::Clamp(-FromTimeToBall, Drive[0].At, SwingStart), 0.f, Alpha);
 		return FBatting::Blend(From, Stretch(DriveAt(At), At, Reach), Ease(0.f, 0.4f, Alpha));
 	}
 	const float After = Time - Lead;
 	FBatting Key = DriveAt(After);
 	Aim(Key, (Angle - CoverAngle) * 0.6f * Ease(0.f, 0.1f, After));
-	Key = Stretch(Key, After, Reach);
-	return bLofted ? FBatting::Blend(Key, LoftedFinish(Angle), Ease(0.06f, 0.3f, After)) : Key;
+	if (bLofted)
+	{
+		Key = FBatting::Blend(Key, LoftedFinish(Angle), Ease(0.06f, 0.3f, After));
+	}
+	return Stretch(Key, After, Reach);
 }
 
 FBatting CricketPoses::WaitingWithBat()
