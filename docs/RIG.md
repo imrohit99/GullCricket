@@ -1,6 +1,6 @@
 # The batter's rig
 
-A detailed skeleton for the batter, in the style of modern sports games. It is bones and rig only. No body is fitted to it yet, and the game does not use it yet.
+A detailed skeleton for the batter, in the style of modern sports games. It is bones and rig only. No body is fitted to it yet. In the game it can be shown as a stickman.
 
 It is our own design. EA does not publish the rig of its football games, so it does not copy theirs.
 
@@ -34,6 +34,10 @@ In `Content/Characters/BatterRig`:
 ## Seeing it
 
 Start the game with `-GullRig`. It shows the rig on a dark stage for ten seconds, saves every frame to `Saved/Rig/frames`, and closes.
+
+`gull.Stick 1` in the console draws the batter as a stickman during a real match, with a stick for each main bone and a ball for each joint. Left is blue and right is orange. `gull.Stick 0` brings the person back. `StickFigure.cpp` draws it.
+
+To record a cover drive from the bowler's end, start the game with `-GullPlaytest=CoverDriver -GullRecord` and the console command `gull.View "800 -35 175 -8.6 180 30"`.
 
 ## Changing the bones
 

@@ -217,8 +217,22 @@ void UCricketerBody::HoldBat(const CricketPoses::FBatting& Batting, float Runnin
 		const FTransform Carried(FRotationMatrix::MakeFromZX(-Hang, FVector(0.f, 0.6f, 0.8f)).ToQuat(), Hand - Hang * 5.f);
 		InBody.Blend(InBody, Carried, Running);
 	}
+	Held = Batting;
+	Held.Hands = InBody.GetLocation();
+	Held.Blade = -InBody.GetRotation().GetAxisZ();
+	Held.Face = InBody.GetRotation().GetAxisX();
 	Bat->SetWorldTransform(InBody * GetComponentTransform());
 	ApplyPose();
+}
+
+void UCricketerBody::ShowBody(bool bShow)
+{
+	SetVisibility(bShow);
+	Hat->SetVisibility(bShow && (bBatter || !PersonFor(Look).bOwnCap));
+	for (UStaticMeshComponent* Pad : Pads)
+	{
+		Pad->SetVisibility(bShow);
+	}
 }
 
 FVector UCricketerBody::RightHandLocation() const

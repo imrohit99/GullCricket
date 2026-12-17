@@ -72,6 +72,7 @@ bool AGullPlaytester::SetStyle(const FString& Name)
 	else if (Name == TEXT("MenuFiddler")) { Style.bFiddlesWithRules = true; Style.Skip = ESkip::AnyTime; }
 	else if (Name == TEXT("Pauser")) { Style.PausesPerSecond = 0.4f; }
 	else if (Name == TEXT("WildBowler")) { Style.BowlingError = 0.5f; Style.Choice = 2; }
+	else if (Name == TEXT("CoverDriver")) { Style.Choice = 1; Style.Error = 0.f; Style.Early = 0.03f; Style.LoftChance = 0.f; Style.Run = ERun::Never; Style.bCoverDrives = true; }
 	else { return false; }
 	return true;
 }
@@ -385,7 +386,7 @@ void AGullPlaytester::DriveBall()
 			bPlannedBall = true;
 			Error = (Random.FRandRange(-0.5f, 0.5f) + Random.FRandRange(-0.5f, 0.5f)) * Style.Error;
 			bLofted = Random.FRand() < Style.LoftChance;
-			const int32 Direction = Random.RandRange(0, 4);
+			const int32 Direction = Style.bCoverDrives ? 2 : Random.RandRange(0, 4);
 			if (Direction <= 2) { Press(EKeys::W); }
 			if (Direction == 1 || Direction == 3) { Press(EKeys::A); }
 			if (Direction == 2 || Direction == 4) { Press(EKeys::D); }
@@ -402,7 +403,7 @@ void AGullPlaytester::DriveBall()
 	}
 	if ((Style.Bat == EBat::Timed || Style.Bat == EBat::DoubleTap) && !Sim.HasSwung() && !Sim.CanRun())
 	{
-		if (Sim.TimeToBat() <= Game->Batting.SwingLead - Error)
+		if (Sim.TimeToBat() <= Game->Batting.SwingLead - Error + Style.Early)
 		{
 			Tap(EKeys::SpaceBar);
 			SecondTapAt = Clock + 0.16f;

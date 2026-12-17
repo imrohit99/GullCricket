@@ -39,6 +39,8 @@ private:
 		/** Biggest timing error, in seconds. */
 		float Error = 0.08f;
 		float LoftChance = 0.35f;
+		/** Presses this much sooner, to make up for the frames a press takes to arrive. */
+		float Early = 0.f;
 		/** Chance each second of pressing R, and of pressing any key at all. */
 		float RestartsPerSecond = 0.f;
 		float RandomKeysPerSecond = 0.f;
@@ -46,6 +48,8 @@ private:
 		/** Biggest release error when bowling, in seconds. */
 		float BowlingError = 0.12f;
 		bool bFiddlesWithRules = false;
+		/** Plays every ball along the ground through the covers. */
+		bool bCoverDrives = false;
 	};
 
 	bool SetStyle(const FString& Name);

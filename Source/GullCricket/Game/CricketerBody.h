@@ -64,6 +64,12 @@ public:
 	 */
 	void HoldBat(const CricketPoses::FBatting& Batting, float Running, bool bBothHands = false);
 
+	/** How the bat is held now, wherever the hands have taken it. */
+	const CricketPoses::FBatting& GetHeld() const { return Held; }
+
+	/** Hides or shows the person and what they wear, but never the bat. */
+	void ShowBody(bool bShow);
+
 	FVector ToBody(const FVector& World) const { return GetComponentTransform().InverseTransformPosition(World); }
 	FVector RightHandLocation() const;
 	float HeadHeight() const;
@@ -97,6 +103,7 @@ private:
 	TObjectPtr<UAnimSequence> Jog;
 
 	FCricketerPose Wanted;
+	CricketPoses::FBatting Held;
 	bool bBatter = false;
 	/** Picks the person, so players do not all look the same. */
 	int32 Look = 0;
