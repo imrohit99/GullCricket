@@ -16,7 +16,7 @@ UE="/Users/Shared/Epic Games/UE_5.9"
 open -a "$UE/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/StarterGame.uproject"
 ```
 
-Epic recommends Xcode 26.1.1 for UE 5.9, and says 26.4 is not compatible. Shader compilation also needs Apple's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
+Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Applications/Xcode_26.1.1.app`, next to a newer Xcode, and has Apple's Metal Toolchain installed. If `xcodebuild -version` shows another version, run `export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer` before building.
 
 ## Unreal MCP
 
