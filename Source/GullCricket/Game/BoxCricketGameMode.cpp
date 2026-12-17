@@ -17,6 +17,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
@@ -461,6 +462,15 @@ void ABoxCricketGameMode::LetGo(float Error)
 void ABoxCricketGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (HitPause > 0.f)
+	{
+		// Counted in real time, since game time has all but stopped.
+		HitPause -= FMath::Min(static_cast<float>(FApp::GetDeltaTime()), 0.1f);
+		if (HitPause <= 0.f)
+		{
+			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		}
+	}
 	if (!Ball)
 	{
 		return;
@@ -679,8 +689,23 @@ void ABoxCricketGameMode::ShowNewEvents()
 		switch (Event.Type)
 		{
 		case EDeliveryEventType::HitBat:
+		{
 			Sounds->Bat(Sim.GetQuality() != ETimingQuality::Edge);
+			const FVector Going = Sim.GetBall().Velocity;
+			const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Going.Y, Going.X));
+			// The bat face shows where a well-timed ball went. An edge keeps the shot the player chose, and the ball flies off it.
+			if (Batter && Sim.GetQuality() != ETimingQuality::Edge)
+			{
+				Batter->FollowBall(Angle);
+			}
+			// A ball struck in the middle stops time for a moment, as in fighting and sports games, so the contact is felt.
+			if (Sim.GetQuality() == ETimingQuality::Perfect)
+			{
+				HitPause = 0.07f;
+				UGameplayStatics::SetGlobalTimeDilation(this, 0.05f);
+			}
 			break;
+		}
 		case EDeliveryEventType::HitNet:
 			Arena->FlashNet(Event.Net, Sim.GetBall().Position.Y);
 			Sounds->Net();

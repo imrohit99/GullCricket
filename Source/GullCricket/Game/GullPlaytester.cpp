@@ -11,7 +11,9 @@
 #include "Game/FielderCharacter.h"
 #include "Game/ScoreboardWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -845,7 +847,9 @@ void AGullPlaytester::CheckShot(float DeltaSeconds)
 	}
 
 	// Nothing may jump from one frame to the next. Speeds are in cm/s.
-	const bool bSmooth = LastBones.Num() > 0 && DeltaSeconds < 0.04f;
+	// Speeds are in real time, so the pause on a perfect hit does not look like a leap.
+	const float RealSeconds = static_cast<float>(FApp::GetDeltaTime());
+	const bool bSmooth = LastBones.Num() > 0 && RealSeconds < 0.04f;
 	for (const TCHAR* Name : { TEXT("Bip01-Head"), TEXT("Bip01-Pelvis"), TEXT("Bip01-L-Forearm"), TEXT("Bip01-R-Forearm"), TEXT("Bip01-L-Hand"), TEXT("Bip01-R-Hand"), TEXT("Bip01-L-Calf"), TEXT("Bip01-R-Calf"), TEXT("Bip01-L-Foot"), TEXT("Bip01-R-Foot") })
 	{
 		const FName Bone(Name);
@@ -853,15 +857,15 @@ void AGullPlaytester::CheckShot(float DeltaSeconds)
 		if (bSmooth)
 		{
 			const TCHAR* When = ShotSeconds < 0.f ? TEXT("waiting") : SinceContact < 0.2f ? TEXT("hitting") : TEXT("after");
-			const float Speed = FVector::Dist(Now, LastBones.FindRef(Bone)) / DeltaSeconds;
+			const float Speed = FVector::Dist(Now, LastBones.FindRef(Bone)) / RealSeconds;
 			Note(FString::Printf(TEXT("speed %s %s"), When, Name + 6), Speed);
 			// A drive moves the hands at about 7 metres a second. Anything much quicker is a joint snapping across.
 			const float Most = bHurried ? 2500.f : SinceContact < 0.2f ? 1000.f : 550.f;
 			// At high frame rates, a couple of centimetres of wobble looks like speed.
-			Check(Speed < Most || Speed * DeltaSeconds < 3.f, FString::Printf(TEXT("the batter's %s jumped while %s"), Name + 6, When));
-			if (Speed >= Most && Speed * DeltaSeconds >= 3.f)
+			Check(Speed < Most || Speed * RealSeconds < 3.f, FString::Printf(TEXT("the batter's %s jumped while %s"), Name + 6, When));
+			if (Speed >= Most && Speed * RealSeconds >= 3.f)
 			{
-				UE_LOG(LogPlaytest, Verbose, TEXT("JUMP %s %.0f cm/s, %.1f cm, swing %.3f, readiness %.2f, frame %lld"), Name + 6, Speed, Speed * DeltaSeconds, ShotSeconds, Game->Batter->GetSwingReadiness(), Frames);
+				UE_LOG(LogPlaytest, Verbose, TEXT("JUMP %s %.0f cm/s, %.1f cm, swing %.3f, readiness %.2f, frame %lld"), Name + 6, Speed, Speed * RealSeconds, ShotSeconds, Game->Batter->GetSwingReadiness(), Frames);
 			}
 		}
 		LastBones.Add(Bone, Now);
@@ -870,7 +874,7 @@ void AGullPlaytester::CheckShot(float DeltaSeconds)
 	if (bSwinging)
 	{
 		auto At = [&](const TCHAR* Bone) { const FVector Spot = Place.InverseTransformPosition(Body->GetBoneLocation(FName(Bone))); return FString::Printf(TEXT("%.0f %.0f %.0f"), Spot.X, Spot.Y, Spot.Z); };
-		UE_LOG(LogPlaytest, Verbose, TEXT("SHOTTRACE %lld %.3f ball %.0f hips %s front %s knee %s back %s elbows %s, %s hands %s, %s"), Frames, SinceContact, Arrives.Y, *At(TEXT("Bip01-Pelvis")), *At(TEXT("Bip01-L-Foot")), *At(TEXT("Bip01-L-Calf")), *At(TEXT("Bip01-R-Foot")), *At(TEXT("Bip01-L-Forearm")), *At(TEXT("Bip01-R-Forearm")), *At(TEXT("Bip01-L-Hand")), *At(TEXT("Bip01-R-Hand")));
+		UE_LOG(LogPlaytest, Verbose, TEXT("SHOTTRACE %lld %.3f ball %.0f hips %s front %s knee %s back %s elbows %s, %s hands %s, %s head %s shoulders %s, %s backknee %s neck %s grip %s toe %s"), Frames, SinceContact, Arrives.Y, *At(TEXT("Bip01-Pelvis")), *At(TEXT("Bip01-L-Foot")), *At(TEXT("Bip01-L-Calf")), *At(TEXT("Bip01-R-Foot")), *At(TEXT("Bip01-L-Forearm")), *At(TEXT("Bip01-R-Forearm")), *At(TEXT("Bip01-L-Hand")), *At(TEXT("Bip01-R-Hand")), *At(TEXT("Bip01-Head")), *At(TEXT("Bip01-L-UpperArm")), *At(TEXT("Bip01-R-UpperArm")), *At(TEXT("Bip01-R-Calf")), *At(TEXT("Bip01-Neck")), *FString::Printf(TEXT("%.0f %.0f %.0f"), Held.Hands.X, Held.Hands.Y, Held.Hands.Z), *FString::Printf(TEXT("%.0f %.0f %.0f"), (Held.Hands + Held.Blade * 76.f).X, (Held.Hands + Held.Blade * 76.f).Y, (Held.Hands + Held.Blade * 76.f).Z));
 	}
 }
 

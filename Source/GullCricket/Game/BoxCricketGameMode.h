@@ -157,6 +157,8 @@ private:
 	FVector2D Spot = FVector2D(380.0, 8.0);
 	float PhaseTime = 0.f;
 	int32 EventsShown = 0;
+	/** Real seconds left of the pause that marks a ball struck right in the middle. */
+	float HitPause = 0.f;
 	int32 LastHolder = INDEX_NONE;
 	/** The over is finished, but stays on the scoreboard until the next ball is set up. */
 	bool bOverFinished = false;

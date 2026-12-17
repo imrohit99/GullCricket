@@ -48,6 +48,8 @@ public:
 
 	/** Plays the swing. The bat reaches the ball after LeadSeconds. */
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
+	/** Once the ball is hit, the bat finishes towards where it went. Degrees off straight, positive to the off side. */
+	void FollowBall(float Angle);
 	/** Strides out and lifts the bat in time for the ball, towards its line. Give a long time when no ball is coming. */
 	void SetTimeToBall(float Seconds, float Line);
 	void ResetStance();
@@ -118,6 +120,8 @@ private:
 	float SwingTime = -1.f;
 	float SwingLead = 0.12f;
 	float SwingYaw = 0.f;
+	/** Where the ball went once it was hit, which SwingYaw turns towards. */
+	float BallYaw = 0.f;
 	float Running = 0.f;
 	bool bSwingLofted = false;
 	float TimeToBall = 10.f;

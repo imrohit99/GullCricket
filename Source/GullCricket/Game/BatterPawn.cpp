@@ -258,7 +258,16 @@ void ABatterPawn::PlaySwing(const FVector2D& InAim, bool bLofted, float LeadSeco
 	const float Early = ReadyFor - LeadSeconds - SureMiss;
 	SwingLead = FMath::Max(LeadSeconds + FMath::Max(Early, 0.f) * 0.6f, 0.01f);
 	SwingYaw = FMath::Clamp(FBattingModel::AimToAngle(InAim), -100.f, 100.f);
+	BallYaw = SwingYaw;
 	bSwingLofted = bLofted;
+}
+
+void ABatterPawn::FollowBall(float Angle)
+{
+	if (SwingTime >= 0.f)
+	{
+		BallYaw = FMath::Clamp(Angle, -100.f, 100.f);
+	}
 }
 
 void ABatterPawn::Tick(float DeltaSeconds)
@@ -295,6 +304,8 @@ void ABatterPawn::Tick(float DeltaSeconds)
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
+		// Turn towards where the ball went over a moment, not in one frame.
+		SwingYaw = FMath::FInterpConstantTo(SwingYaw, BallYaw, DeltaSeconds, 250.f);
 		Body->HoldBat(CricketPoses::Shot(Ready, SwingTime, SwingLead, SwingYaw, bSwingLofted, Reach, ReadyFor), 0.f, true);
 		return;
 	}

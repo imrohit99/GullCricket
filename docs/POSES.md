@@ -42,6 +42,17 @@ It was then refitted to 99 stills from 8 drives, seen from the bowler's end, mid
 
 What makes it look like him: hips back and hands close to the body in the stance, the front toe up in the stride, the head over the front knee, a high front elbow, and a finish held with the bat hanging down and its face to the bowler. Then the batter stands up and the back foot comes through.
 
+A second pass, also on 17 December 2026, checked the game frame by frame against the fit and against written research on his technique and on elite front-foot drives. It found the shoulders about 12 degrees too open and the front shoulder too low, so they were turned back side-on with the front elbow high. It also added:
+
+- a small back-and-across trigger before the stride
+- a back foot kept closed through the shot, since a turned back foot opens the hips and is the fault he has spoken about
+- the bat finishing towards where the ball actually went
+- a 0.07 second pause on a perfectly timed drive, so the contact is felt
+
+The bat toe now moves at about 15 m/s at contact. The research gives 16 m/s for international batters, with a peak just before impact.
+
+Sources read: Penn and Spratford's 2012 review of batting biomechanics (University of Canberra), Kohli and Nasser Hussain on Sky Sports (Scroll.in and the Hindustan Times, 2021), and ESPNcricinfo, Sportskeeda and The Quint on his technique. For game feel: Big Ant forums and reviews of Cricket 22 and 24, and guides to hit pause.
+
 `HipLean` tips the hips, and `Lean` curves the back on top of that. `ReachFor` moves the step, hips and hands towards the line of the ball.
 
 `GettingReady` plays the stride and backlift in time with the ball, and `Shot` plays the rest when the player hits. The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.
