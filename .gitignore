@@ -1,0 +1,27 @@
+# Unreal generated folders
+/Binaries/
+/Build/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Plugins/**/Binaries/
+/Plugins/**/Intermediate/
+
+# Generated IDE projects
+*.xcodeproj/
+*.xcworkspace/
+*.sln
+*.slnx
+*.code-workspace
+compile_commands.json
+.vs/
+.vscode/
+.idea/
+.ignore
+
+# macOS
+.DS_Store
+
+# Claude Code personal settings
+.claude/settings.local.json
+CLAUDE.local.md
