@@ -39,27 +39,39 @@ bool FInningsState::ApplyDelivery(const FHouseRules& Rules, const FDeliveryResul
 	}
 	bFreeHit = Result.bNextBallIsFreeHit;
 
-	if (Result.RunsThatMoveStrike() % 2 != 0 && !IsLastBatterAlone())
+	const int32 Partner = NonStriker;
+	const bool bRunOut = Result.Dismissal == EDismissal::RunOut && Partner != INDEX_NONE;
+	if (Result.RunsThatMoveStrike() % 2 != 0 && !IsLastBatterAlone() && !bRunOut)
 	{
 		Swap(Striker, NonStriker);
 	}
 
 	if (Result.IsWicket())
 	{
+		const int32 Out = bRunOut && !Result.bStrikerOut ? Partner : Facing;
+		const int32 Survivor = Out == Facing ? Partner : Facing;
 		++Wickets;
-		Batter.HowOut = Result.Dismissal;
+		Batters[Out].HowOut = Result.Dismissal;
 		BowlerFigures.Wickets += Result.Dismissal == EDismissal::RunOut ? 0 : 1;
 
-		// The batter who faced the ball is out, wherever the runs left them.
-		int32& OutEnd = Striker == Facing ? Striker : NonStriker;
 		if (NextBatter < Rules.PlayersPerSide)
 		{
-			OutEnd = NextBatter++;
+			const int32 NewBatter = NextBatter++;
+			if (bRunOut)
+			{
+				// The new batter starts at the end where the wicket fell.
+				Striker = Result.bAtBattersEnd ? NewBatter : Survivor;
+				NonStriker = Result.bAtBattersEnd ? Survivor : NewBatter;
+			}
+			else
+			{
+				(Striker == Out ? Striker : NonStriker) = NewBatter;
+			}
 		}
 		else if (Wickets < Rules.WicketsToEndInnings())
 		{
 			// Nobody is left to come in, so the other batter carries on alone.
-			Striker = Striker == Facing ? NonStriker : Striker;
+			Striker = Survivor;
 			NonStriker = INDEX_NONE;
 		}
 	}

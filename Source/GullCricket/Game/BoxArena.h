@@ -23,7 +23,7 @@ public:
 	void ShowPitchMarker(const FVector& Point);
 	void HidePitchMarker();
 
-	void BreakStumps();
+	void BreakStumps(bool bBowlersEnd = false);
 	void ResetStumps();
 
 	/** Lights up a net for a moment after the ball hits it. */
@@ -65,5 +65,6 @@ private:
 	TArray<FNetPanel> Panels;
 	TArray<FTransform> StumpHomes;
 	float StumpFall = -1.f;
+	bool bBowlersStumps = false;
 	float MarkerPulse = 0.f;
 };

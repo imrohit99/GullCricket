@@ -165,6 +165,8 @@ FText UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
 		return LOCTEXT("Caught", "CAUGHT!");
 	case EDismissal::RunOut:
 		return LOCTEXT("RunOut", "RUN OUT!");
+	case EDismissal::Stumped:
+		return LOCTEXT("Stumped", "STUMPED!");
 	case EDismissal::HitRoof:
 		return LOCTEXT("HitRoof", "OUT! HIT THE ROOF");
 	default:
@@ -176,14 +178,18 @@ FText UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
 		return LOCTEXT("Wide", "WIDE");
 	}
 	const FString Prefix = Result.Extra == EExtraType::NoBall ? TEXT("NO-BALL  ") : TEXT("");
+	if (Result.ScoringNet == ENetType::Straight)
+	{
+		return FText::FromString(Prefix + (Result.BatRuns == Game.Rules.StraightNetFullRuns ? TEXT("SIX!") : TEXT("FOUR!")));
+	}
 	switch (Result.BatRuns)
 	{
 	case 0:
+		if (Result.ByeRuns > 0)
+		{
+			return FText::FromString(Prefix + FString::Printf(TEXT("%d BYE%s"), Result.ByeRuns, Result.ByeRuns == 1 ? TEXT("") : TEXT("S")));
+		}
 		return FText::FromString(Prefix.IsEmpty() ? TEXT("NO RUN") : TEXT("NO-BALL"));
-	case 4:
-		return FText::FromString(Prefix + TEXT("FOUR!"));
-	case 6:
-		return FText::FromString(Prefix + TEXT("SIX!"));
 	default:
 		return FText::FromString(Prefix + FString::Printf(TEXT("%d RUN%s"), Result.BatRuns, Result.BatRuns == 1 ? TEXT("") : TEXT("S")));
 	}
@@ -222,6 +228,10 @@ FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 	}
 	if (Game.Phase == EMatchPhase::BallLive)
 	{
+		if (Game.RunsThisBall > 0)
+		{
+			return FText::FromString(FString::Printf(TEXT("%d run%s"), Game.RunsThisBall, Game.RunsThisBall == 1 ? TEXT("") : TEXT("s")));
+		}
 		return FText::FromString(FString::Printf(TEXT("%.0f km/h"), Game.BallSpeedKph));
 	}
 	if (Game.Phase != EMatchPhase::BallDead)
@@ -231,6 +241,10 @@ FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 	if (Game.bDropped)
 	{
 		return LOCTEXT("Dropped", "Dropped catch!");
+	}
+	if (Game.bOverthrown)
+	{
+		return LOCTEXT("Overthrow", "Overthrow!");
 	}
 	if (!Game.bSwung)
 	{
@@ -267,6 +281,10 @@ FText UScoreboardWidget::HelpFor(const ABoxCricketGameState& Game) const
 	case EMatchPhase::Finished:
 		return LOCTEXT("HelpFinished", "R: New match");
 	default:
+		if (Game.IsPlayerBatting() && Game.bCanRun && Game.Phase == EMatchPhase::BallLive)
+		{
+			return LOCTEXT("HelpRun", "Space: Run, and again for another     Q: Send them back");
+		}
 		return Game.IsPlayerBatting()
 			? LOCTEXT("HelpBat", "Aim: WASD or arrows     Hit: Space     Lofted hit: Shift + Space     New match: R")
 			: LOCTEXT("HelpWatch", "Enter: Skip to the end of this innings     New match: R");

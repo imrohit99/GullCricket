@@ -60,6 +60,9 @@ bool FNetScoringTest::RunTest(const FString&)
 	TestEqual(TEXT("Roof ends the ball"), Score({ E::HitBat, Roof, E::Bounced, Straight }).BatRuns, 0);
 	TestEqual(TEXT("Net without the bat scores nothing"), Score({ E::Bounced, Keeper }).TotalRuns(), 0);
 	TestEqual(TEXT("Completed runs add to a side net"), Score({ E::HitBat, Side, E::RunCompleted }).BatRuns, 2);
+	TestEqual(TEXT("Runs do not add to a four"), Score({ E::HitBat, E::Bounced, E::RunCompleted, Straight }).BatRuns, 4);
+	TestEqual(TEXT("Runs count after the ball is fielded"), Score({ E::HitBat, E::Bounced, E::Fielded, E::RunCompleted }).BatRuns, 1);
+	TestEqual(TEXT("A wild throw into a net scores nothing"), Score({ E::HitBat, E::Bounced, E::Fielded, Keeper, E::RunCompleted }).BatRuns, 1);
 	TestEqual(TEXT("Completed runs off a miss are byes"), Score({ E::Bounced, E::RunCompleted }).ByeRuns, 1);
 	return true;
 }
@@ -102,6 +105,13 @@ bool FDismissalTest::RunTest(const FString&)
 	TestEqual(TEXT("A fielded ball cannot score again"), Score({ E::HitBat, E::Bounced, E::Fielded, Straight }).BatRuns, 0);
 	TestEqual(TEXT("A side-net run stands when fielded"), Score({ E::HitBat, Side, E::Fielded }).BatRuns, 1);
 
+	const FDeliveryResult RunOut = Score({ E::HitBat, E::RunCompleted, E::RunOut });
+	TestEqual(TEXT("Runs before a run out count"), RunOut.BatRuns, 1);
+	TestTrue(TEXT("Run out"), RunOut.Dismissal == EDismissal::RunOut);
+	TestTrue(TEXT("Stumped"), Score({ E::Bounced, E::Stumped }).Dismissal == EDismissal::Stumped);
+	TestTrue(TEXT("Stumped off a wide"), Score({ E::WideCalled, E::Stumped }).Dismissal == EDismissal::Stumped);
+	TestFalse(TEXT("Not stumped off a no-ball"), Score({ E::NoBallCalled, E::Stumped }).IsWicket());
+
 	FHouseRules Strict;
 	Strict.bNetCatchIsOut = true;
 	Strict.bOneBounceCatchIsOut = true;
@@ -141,6 +151,38 @@ bool FStrikeTest::RunTest(const FString&)
 	TestEqual(TEXT("New over changes bowler"), Innings.Bowler, 1);
 	TestEqual(TEXT("Score"), Innings.Runs, 6);
 	TestEqual(TEXT("Overs text"), Innings.OversText(Rules), FString(TEXT("1.0")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunOutEndsTest, "GullCricket.Match.RunOutEnds", TestFlags)
+bool FRunOutEndsTest::RunTest(const FString&)
+{
+	const FHouseRules Rules;
+	auto After = [&](bool bStrikerOut, bool bAtBattersEnd)
+	{
+		FInningsState Innings;
+		Innings.Start(Rules);
+		FDeliveryEvent Event(E::RunOut);
+		Event.bStrikerOut = bStrikerOut;
+		Event.bAtBattersEnd = bAtBattersEnd;
+		Innings.ApplyDelivery(Rules, Score({ E::HitBat, E::RunCompleted, Event }));
+		return Innings;
+	};
+
+	// Batter 0 faced, batter 1 was at the other end, and batter 2 comes in.
+	const FInningsState StrikerHome = After(true, true);
+	TestEqual(TEXT("New batter takes strike at the batter's end"), StrikerHome.Striker, 2);
+	TestEqual(TEXT("Partner is at the other end"), StrikerHome.NonStriker, 1);
+	const FInningsState StrikerAway = After(true, false);
+	TestEqual(TEXT("Partner takes strike"), StrikerAway.Striker, 1);
+	TestEqual(TEXT("New batter is at the bowler's end"), StrikerAway.NonStriker, 2);
+	const FInningsState PartnerHome = After(false, true);
+	TestEqual(TEXT("New batter replaces the partner on strike"), PartnerHome.Striker, 2);
+	TestEqual(TEXT("The batter who faced stays in"), PartnerHome.NonStriker, 0);
+	TestTrue(TEXT("The partner is the one out"), PartnerHome.Batters[1].HowOut == EDismissal::RunOut);
+	TestTrue(TEXT("The batter who faced is not out"), PartnerHome.Batters[0].HowOut == EDismissal::None);
+	TestEqual(TEXT("The run still counts"), PartnerHome.Runs, 1);
+	TestEqual(TEXT("The bowler gets no wicket"), PartnerHome.Bowlers[0].Wickets, 0);
 	return true;
 }
 

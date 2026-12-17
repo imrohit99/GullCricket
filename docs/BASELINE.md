@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1 and 2 are built and ready to play. Tuning comes after the later milestones, at the user's request.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1, 2 and 3 are built and ready to play. Tuning comes after the later milestones, at the user's request.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 
@@ -60,18 +60,19 @@ Indoor cricket is a separate sport with official rules. It has 8 a side and 16 o
 - Touching any net counts as a bounce. A shot that hits a side net and then the net behind the bowler scores 4, not 6.
 - Only the best net score counts for each ball. Net scores are not added together.
 - Nets score only off the bat. A wide or a bye that reaches a net earns nothing extra.
-- Once running is added, completed runs are added to a side-net or keeper-net score.
+- Completed runs are added to a side-net or keeper-net score, but not to a 4 or 6.
+- Nets score nothing after a fielder has held the ball, so a wild throw into a net is not worth extra.
 
 ### Getting out
 
-- **On from the start:** bowled and caught. Run out and stumped join when running and the keeper are added.
+- **On from the start:** bowled, caught, run out and stumped. A batter can be stumped after missing a lofted shot.
 - **Off by default:** LBW, catches off a net, one-bounce catches, and out for hitting the roof.
-- **Last batter stands:** the last batter bats alone and always keeps the strike, so an innings ends at 6 wickets.
+- **Last batter stands:** the last batter bats alone and always keeps the strike, so an innings ends at 6 wickets. They have nobody to run with, so they score only off the nets.
 
 ### Extras and results
 
 - Wides and no-balls cost 1 run and are bowled again. The ball after a no-ball is a free hit.
-- On a no-ball or free hit, the batter can only be run out.
+- On a no-ball or free hit, the batter can only be run out. Off a wide, they can be run out or stumped.
 - An innings ends when the overs run out, the side is all out, or the target is passed.
 - A tie goes to a one-over eliminator.
 
@@ -119,7 +120,8 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 | `FDeliveryPlanner` | Chooses the computer's line, length, pace and spin |
 | `FBattingModel` | Judges timing and works out where the ball goes off the bat |
 | `FFieldingTeam` | Six fielders: who goes for the ball, catches, stops and fumbles |
-| `FComputerBatter` | Picks the computer's shots and its timing |
+| `FRunningPair` | Both batters running, turning, going back, and who is out of their ground |
+| `FComputerBatter` | Picks the computer's shots, its timing and when it runs |
 | `FDeliverySim` | Plays one ball from release to dead, so tests can play whole matches |
 | `ABoxCricketGameMode` | Runs the match flow |
 | `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
@@ -161,14 +163,18 @@ Fielders, catches, two innings, computer batting, a target and a result.
 
 - You choose whether to bat or bowl first. The toss comes in milestone 4.
 - The computer bowls for both sides until milestone 4, so you watch its innings or press Enter to skip to the end.
-- The fielders are a keeper, the bowler, cover, mid-wicket, long-off and long-on. The keeper can already catch and stop the ball. Stumpings come with running.
+- The fielders are a keeper, the bowler, cover, mid-wicket, long-off and long-on. The keeper catches, stops the ball and takes throws.
 - A tied match ends as a tie until the eliminator arrives in milestone 4.
 
-When the computer plays itself over 150 simulated matches, a first innings averages about 39 for 2, and the chasing side wins a little under half.
+When the computer plays itself over 150 simulated matches, a first innings averages about 46 for 3, and the chasing side wins a little over half.
 
 ### 3. Running
 
 Running between the wickets, throws, run outs, the keeper and stumpings.
+
+- The button that hits the ball also calls the runs. Another button sends the batters back.
+- Fielders throw to whichever end gives the better chance, and keep the ball when there is none. A throw can miss, which gives the batters more runs.
+- The ball is dead once a fielder has held it for a moment and nobody is running.
 
 ### 4. Bowling and polish
 

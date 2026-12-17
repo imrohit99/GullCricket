@@ -9,6 +9,8 @@ void FComputerBatter::Face(const FComputerBattingTuning& Tuning, const FDelivery
 	Error = (Random.FRandRange(-1.f, 1.f) + Random.FRandRange(-1.f, 1.f)) * Tuning.TimingSpread * 1.22f;
 	bLofted = Random.FRand() < Tuning.LoftChance + Tuning.ExtraLoftUnderPressure * Pressure;
 
+	Caution = Tuning.RunCaution * (1.f - Pressure) + Random.FRandRange(-Tuning.RunMisjudgement, Tuning.RunMisjudgement);
+
 	FBallState AtStumps;
 	const bool bReaches = FBallFlight::PredictAtX(Plan.Release, 0.f, AtStumps);
 	bLeaves = bReaches && FMath::Abs(AtStumps.Position.Y) > GullBox::WideLineY && Random.FRand() < 0.8f;
@@ -24,6 +26,16 @@ bool FComputerBatter::WantsToSwing(const FDeliverySim& Sim, float SwingLead) con
 	return !bLeaves && !Sim.HasSwung() && !Sim.IsDead() && Sim.TimeToBat() <= SwingLead - Error;
 }
 
+bool FComputerBatter::WantsToRun(const FDeliverySim& Sim) const
+{
+	// Never run on a ball in the air, which might be caught, or once a fielder has it.
+	if (!Sim.CanRun() || Sim.GetRunners().IsRunning() || Sim.GetHolder() != INDEX_NONE || !Sim.HasSettled())
+	{
+		return false;
+	}
+	return Sim.SecondsUntilThrownIn() - Sim.GetRunners().SecondsForNextRun() > Caution;
+}
+
 void FComputerBatter::PlayOut(FDeliverySim& Sim, const FComputerBatter& Batter, float SwingLead)
 {
 	// The limit is far longer than any ball lasts. It only guards against a ball that never dies.
@@ -32,6 +44,10 @@ void FComputerBatter::PlayOut(FDeliverySim& Sim, const FComputerBatter& Batter, 
 		if (Batter.WantsToSwing(Sim, SwingLead))
 		{
 			Sim.Swing(Batter.GetAim(), Batter.IsLofted());
+		}
+		if (Batter.WantsToRun(Sim))
+		{
+			Sim.CallRun();
 		}
 		Sim.Advance(FBallFlight::StepSeconds * 1.001f);
 	}

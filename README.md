@@ -17,6 +17,8 @@ You can also open `GullCricket.uproject` in Unreal Editor and press Play.
 | Aim | WASD or arrow keys | Left stick |
 | Hit along the ground | Space or left click | A |
 | Lofted hit | Shift + Space, or right click | B |
+| Run, and again for another | Space or left click, after hitting | A |
+| Send the batters back | Q | X |
 | Bat first, or bowl first | 1, or 2 | D-pad left, or right |
 | Skip the computer's innings, or start the next one | Enter | Menu |
 | New match | R | Y |

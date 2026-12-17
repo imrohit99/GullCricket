@@ -44,6 +44,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Tuning")
 	FComputerBattingTuning ComputerBatting;
 
+	UPROPERTY(EditAnywhere, Category = "Tuning")
+	FRunningTuning Running;
+
 	UPROPERTY(EditAnywhere, Category = "Pace")
 	float SetupSeconds = 1.2f;
 
@@ -75,13 +78,16 @@ private:
 	void SkipComputerInnings();
 
 	void PlanBall();
+	void BeginSim();
 	void ShowNewEvents();
 	void ShowFielders();
+	void ShowRunners();
 
 	void HandleSwing(const FVector2D& Aim, bool bLofted);
 	void PlaySwing(const FVector2D& Aim, bool bLofted);
 	void HandleChoice(bool bBatFirst);
 	void HandleSkip();
+	void HandleSendBack();
 
 	void TickAutoBat();
 	/** Presses the key on one frame and lets go on the next. */
@@ -106,6 +112,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ABatterPawn> Batter;
+
+	/** The batter at the bowler's end. */
+	UPROPERTY(Transient)
+	TObjectPtr<AFielderCharacter> Partner;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UScoreboardWidget> Scoreboard;

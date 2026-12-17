@@ -24,10 +24,11 @@ enum class EDeliveryEventType : uint8
 	HitNet,
 	StumpsBroken,
 	Caught,
-	/** A fielder has the ball in hand, and it is not a catch. */
+	/** A fielder has the ball in hand, and it is not a catch. The batters can still run. */
 	Fielded,
 	RunCompleted,
-	RunOut
+	RunOut,
+	Stumped
 };
 
 USTRUCT(BlueprintType)
@@ -44,6 +45,14 @@ struct GULLCRICKET_API FDeliveryEvent
 	/** Seconds since release. */
 	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
 	float Time = 0.f;
+
+	/** For a run out: whether the batter who faced the ball is the one out. */
+	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
+	bool bStrikerOut = true;
+
+	/** For a run out: whether the stumps at the batter's end were broken, and not the bowler's. */
+	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
+	bool bAtBattersEnd = true;
 
 	FDeliveryEvent() = default;
 	FDeliveryEvent(EDeliveryEventType InType, float InTime = 0.f, ENetType InNet = ENetType::None)
@@ -72,7 +81,8 @@ enum class EDismissal : uint8
 	Bowled,
 	Caught,
 	RunOut,
-	HitRoof
+	HitRoof,
+	Stumped
 };
 
 /** What one ball was worth. */
@@ -108,6 +118,13 @@ struct GULLCRICKET_API FDeliveryResult
 
 	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
 	bool bNextBallIsFreeHit = false;
+
+	/** Who was run out, and where. Only used for a run out. */
+	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
+	bool bStrikerOut = true;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Delivery")
+	bool bAtBattersEnd = true;
 
 	/** True when the ball uses up one of the over's legal balls. */
 	bool IsLegal() const { return Extra == EExtraType::None; }

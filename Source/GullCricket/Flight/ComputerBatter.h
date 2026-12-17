@@ -20,6 +20,14 @@ struct GULLCRICKET_API FComputerBattingTuning
 	/** Added to the loft chance when the runs needed are climbing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Computer", meta = (ClampMin = 0, ClampMax = 1))
 	float ExtraLoftUnderPressure = 0.35f;
+
+	/** Seconds in hand it likes to have before running. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Computer")
+	float RunCaution = 0.12f;
+
+	/** How far it can misjudge a run, in seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Computer")
+	float RunMisjudgement = 0.5f;
 };
 
 /** Plays one ball for the computer: picks a shot when the ball is bowled and swings at the right moment. */
@@ -31,6 +39,9 @@ public:
 
 	/** True once, at the moment to swing. */
 	bool WantsToSwing(const FDeliverySim& Sim, float SwingLead) const;
+
+	/** True when a run looks safe enough. Ask every frame while the ball is live. */
+	bool WantsToRun(const FDeliverySim& Sim) const;
 
 	FVector2D GetAim() const { return Aim; }
 	bool IsLofted() const { return bLofted; }
@@ -44,6 +55,8 @@ public:
 private:
 	FVector2D Aim = FVector2D(0.f, 1.f);
 	float Error = 0.f;
+	/** Seconds in hand the computer wants before it runs. */
+	float Caution = 0.f;
 	bool bLofted = false;
 	bool bLeaves = false;
 };

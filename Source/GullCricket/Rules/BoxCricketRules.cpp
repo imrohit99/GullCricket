@@ -8,6 +8,7 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 	bool bWideCalled = false;
 	bool bTouchedNet = false;
 	bool bDead = false;
+	bool bFielded = false;
 	int32 BouncesOffBat = 0;
 	int32 BestNetRuns = 0;
 	int32 CompletedRuns = 0;
@@ -41,7 +42,8 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 			break;
 
 		case EDeliveryEventType::HitNet:
-			if (Result.bHitBat)
+			// A throw that goes astray does not score off the nets.
+			if (Result.bHitBat && !bFielded)
 			{
 				int32 NetRuns = 0;
 				switch (Event.Net)
@@ -93,14 +95,14 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 				if (bNetAllowed && bBounceAllowed)
 				{
 					Dismissal = EDismissal::Caught;
+					bDead = true;
 				}
 			}
-			// Out or not, the ball is in someone's hands.
-			bDead = true;
+			bFielded = true;
 			break;
 
 		case EDeliveryEventType::Fielded:
-			bDead = true;
+			bFielded = true;
 			break;
 
 		case EDeliveryEventType::RunCompleted:
@@ -109,6 +111,13 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 
 		case EDeliveryEventType::RunOut:
 			Dismissal = EDismissal::RunOut;
+			Result.bStrikerOut = Event.bStrikerOut;
+			Result.bAtBattersEnd = Event.bAtBattersEnd;
+			bDead = true;
+			break;
+
+		case EDeliveryEventType::Stumped:
+			Dismissal = EDismissal::Stumped;
 			bDead = true;
 			break;
 		}
@@ -126,8 +135,9 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 		Result.PenaltyRuns = Rules.WideRuns;
 	}
 
-	// 2. Dismissal. Only a run out stands on a no-ball, free hit or wide.
-	const bool bProtected = bNoBall || bFreeHit || Result.Extra == EExtraType::Wide;
+	// 2. Dismissal. Only a run out stands on a no-ball or free hit. A batter can also be stumped off a wide.
+	const bool bWide = Result.Extra == EExtraType::Wide;
+	const bool bProtected = bNoBall || bFreeHit || (bWide && Dismissal != EDismissal::Stumped);
 	if (!bProtected || Dismissal == EDismissal::RunOut)
 	{
 		Result.Dismissal = Dismissal;
@@ -138,7 +148,8 @@ FDeliveryResult FBoxCricketRules::Resolve(const FHouseRules& Rules, TConstArrayV
 	{
 		if (Result.bHitBat)
 		{
-			Result.BatRuns = BestNetRuns + CompletedRuns;
+			// The net behind the bowler is a boundary, so runs taken on the way do not add to it.
+			Result.BatRuns = BestNet == ENetType::Straight ? BestNetRuns : BestNetRuns + CompletedRuns;
 			Result.ScoringNet = BestNet;
 		}
 		else

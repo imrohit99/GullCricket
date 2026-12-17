@@ -1,4 +1,5 @@
 #include "Flight/Fielding.h"
+#include "Flight/BoxGeometry.h"
 #include "Rules/BoxCricketRules.h"
 
 namespace
@@ -117,6 +118,35 @@ bool FFieldingTeam::Advance(const FBallState& Ball)
 	Fielder.Position = FMath::Lerp(ChaseFrom, ChaseTo, Alpha);
 	Fielder.bRunning = Alpha > 0.f && Alpha < 1.f && FVector::Dist2D(ChaseFrom, ChaseTo) > 10.f;
 	return Ball.Time >= ChaseEnd - FBallFlight::StepSeconds * 0.5f;
+}
+
+void FFieldingTeam::CoverStumps(float StepSeconds)
+{
+	for (int32 Index = 0; Index < Fielders.Num(); ++Index)
+	{
+		FFielder& Fielder = Fielders[Index];
+		const bool bKeeper = Fielder.Role == EFieldRole::Keeper;
+		if (Index == Chaser || (!bKeeper && Fielder.Role != EFieldRole::Bowler))
+		{
+			continue;
+		}
+		const FVector Post = bKeeper ? FVector(-45.f, 0.f, 0.f) : FVector(GullBox::PitchLength + 45.f, 0.f, 0.f);
+		Fielder.bRunning = !Fielder.Position.Equals(Post, 1.f);
+		Fielder.Position += (Post - Fielder.Position).GetClampedToMaxSize(Tuning.RunSpeed * StepSeconds);
+	}
+}
+
+void FFieldingTeam::StopChase()
+{
+	Chaser = INDEX_NONE;
+}
+
+void FFieldingTeam::Distract(int32 Index, float Now)
+{
+	if (Fielders.IsValidIndex(Index))
+	{
+		Fielders[Index].ReadyAt = Now + FumbleSeconds;
+	}
 }
 
 float FFieldingTeam::TakeChance(const FBallState& Ball, bool bCatch, float SecondsSinceHit) const

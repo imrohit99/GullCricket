@@ -63,6 +63,14 @@ public:
 	/** Moves everyone. Returns true at the moment the chaser gets to the ball. */
 	bool Advance(const FBallState& Ball);
 
+	/** The keeper and the bowler run to the stumps, ready for a throw, unless they are after the ball. */
+	void CoverStumps(float StepSeconds);
+
+	void StopChase();
+
+	/** This fielder missed a throw and needs a moment. INDEX_NONE does nothing. */
+	void Distract(int32 Index, float Now);
+
 	/** The chance that the chaser holds on to it. */
 	float TakeChance(const FBallState& Ball, bool bCatch, float SecondsSinceHit) const;
 
@@ -71,6 +79,9 @@ public:
 
 	const TArray<FFielder>& GetFielders() const { return Fielders; }
 	int32 GetChaser() const { return Chaser; }
+	/** Where and when the chaser will reach the ball. */
+	FVector GetChasePoint() const { return ChaseTo; }
+	float GetChaseEnd() const { return ChaseEnd; }
 	bool IsEmpty() const { return Fielders.IsEmpty(); }
 
 	static FVector HomeOf(EFieldRole Role);

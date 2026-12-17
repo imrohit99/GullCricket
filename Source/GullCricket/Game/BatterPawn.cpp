@@ -5,6 +5,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "Flight/Batting.h"
 #include "Flight/BoxGeometry.h"
 #include "Game/ShapeBuilder.h"
@@ -32,15 +33,18 @@ ABatterPawn::ABatterPawn()
 	Camera->SetRelativeLocationAndRotation(FVector(-560.f, 25.f, 300.f), FRotator(-11.f, 0.f, 0.f));
 	Camera->SetFieldOfView(62.f);
 
+	BodyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BodyRoot"));
+	BodyRoot->SetupAttachment(Root);
+
 	// A right-hander stands on the leg side of the ball, side-on.
 	const FVector Feet(GullBox::ContactX - 25.f, -62.f, 0.f);
-	Body.Add(GullShapes::Add(this, Root, TEXT("Torso"), EShape::Cylinder, FVector(42.f, 32.f, 60.f), Feet + FVector(0.f, 4.f, 112.f), FRotator(0.f, 0.f, 12.f)));
-	Body.Add(GullShapes::Add(this, Root, TEXT("Head"), EShape::Sphere, FVector(27.f), Feet + FVector(0.f, 14.f, 158.f)));
-	Body.Add(GullShapes::Add(this, Root, TEXT("LegFront"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(20.f, 0.f, 43.f)));
-	Body.Add(GullShapes::Add(this, Root, TEXT("LegBack"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(-20.f, 0.f, 43.f)));
+	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("Torso"), EShape::Cylinder, FVector(42.f, 32.f, 60.f), Feet + FVector(0.f, 4.f, 112.f), FRotator(0.f, 0.f, 12.f)));
+	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("Head"), EShape::Sphere, FVector(27.f), Feet + FVector(0.f, 14.f, 158.f)));
+	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("LegFront"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(20.f, 0.f, 43.f)));
+	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("LegBack"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(-20.f, 0.f, 43.f)));
 
 	Hands = CreateDefaultSubobject<USceneComponent>(TEXT("Hands"));
-	Hands->SetupAttachment(Root);
+	Hands->SetupAttachment(BodyRoot);
 	Hands->SetRelativeLocation(Feet + FVector(8.f, 42.f, 98.f));
 	Hands->SetRelativeRotation(StanceRotation);
 	Body.Add(GullShapes::Add(this, Hands, TEXT("Blade"), EShape::Cube, FVector(5.f, 11.f, 58.f), FVector(0.f, 0.f, -52.f)));
@@ -89,6 +93,7 @@ void ABatterPawn::CreateControls()
 	BatFirstAction = MakeAction(TEXT("IA_BatFirst"), EInputActionValueType::Boolean);
 	BowlFirstAction = MakeAction(TEXT("IA_BowlFirst"), EInputActionValueType::Boolean);
 	SkipAction = MakeAction(TEXT("IA_Skip"), EInputActionValueType::Boolean);
+	SendBackAction = MakeAction(TEXT("IA_SendBack"), EInputActionValueType::Boolean);
 	Controls = NewObject<UInputMappingContext>(this, TEXT("IMC_Batting"));
 
 	auto MapAim = [this](const FKey& Key, bool bVertical, bool bNegative)
@@ -129,6 +134,8 @@ void ABatterPawn::CreateControls()
 	Controls->MapKey(BatFirstAction, EKeys::Gamepad_DPad_Left);
 	Controls->MapKey(BowlFirstAction, EKeys::Two);
 	Controls->MapKey(BowlFirstAction, EKeys::Gamepad_DPad_Right);
+	Controls->MapKey(SendBackAction, EKeys::Q);
+	Controls->MapKey(SendBackAction, EKeys::Gamepad_FaceButton_Left);
 	Controls->MapKey(SkipAction, EKeys::Enter);
 	Controls->MapKey(SkipAction, EKeys::Gamepad_Special_Right);
 }
@@ -168,6 +175,7 @@ void ABatterPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 	Input->BindAction(BatFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBatFirst);
 	Input->BindAction(BowlFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBowlFirst);
 	Input->BindAction(SkipAction, ETriggerEvent::Started, this, &ABatterPawn::HandleSkip);
+	Input->BindAction(SendBackAction, ETriggerEvent::Started, this, &ABatterPawn::HandleSendBack);
 }
 
 void ABatterPawn::HandleAim(const FInputActionValue& Value)
@@ -228,6 +236,20 @@ void ABatterPawn::HandleSkip()
 	OnSkip.ExecuteIfBound();
 }
 
+void ABatterPawn::HandleSendBack()
+{
+	OnSendBack.ExecuteIfBound();
+}
+
+void ABatterPawn::RunTo(float X, bool bRunning)
+{
+	BodyRoot->SetRelativeLocation(FVector(X - (GullBox::ContactX - 25.f), 0.f, 0.f));
+	const float Stride = bRunning ? FMath::Sin(GetWorld()->GetTimeSeconds() * 16.f) * 35.f : 0.f;
+	// The legs are the third and fourth parts of the body.
+	Body[2]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
+	Body[3]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
+}
+
 void ABatterPawn::SetShirt(const FLinearColor& Color)
 {
 	GullShapes::Paint(Body[0], Color);
@@ -250,6 +272,7 @@ void ABatterPawn::ResetStance()
 {
 	SwingTime = -1.f;
 	Hands->SetRelativeRotation(StanceRotation);
+	RunTo(GullBox::ContactX - 25.f, false);
 }
 
 void ABatterPawn::Tick(float DeltaSeconds)

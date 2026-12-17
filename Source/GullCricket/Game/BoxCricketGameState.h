@@ -51,6 +51,18 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
 	bool bDropped = false;
 
+	/** True when a throw went past the stumps on the last ball. */
+	UPROPERTY(BlueprintReadOnly, Category = "Match")
+	bool bOverthrown = false;
+
+	/** True once the batters can run on the current ball. */
+	UPROPERTY(BlueprintReadOnly, Category = "Match")
+	bool bCanRun = false;
+
+	/** Runs completed so far on the current ball. */
+	UPROPERTY(BlueprintReadOnly, Category = "Match")
+	int32 RunsThisBall = 0;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Match")
 	ETimingQuality Timing = ETimingQuality::Miss;
 

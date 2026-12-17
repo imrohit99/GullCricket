@@ -32,6 +32,9 @@ public:
 	void PlaySwing(const FVector2D& Aim, bool bLofted, float LeadSeconds);
 	void ResetStance();
 
+	/** Moves the batter along the pitch while they run. The camera stays where it is. */
+	void RunTo(float X, bool bRunning);
+
 	void SetShirt(const FLinearColor& Color);
 	void ShowAim(bool bShow);
 
@@ -41,6 +44,7 @@ public:
 	FOnChoice OnChoice;
 	FOnMatchCommand OnSkip;
 	FOnMatchCommand OnRestart;
+	FOnMatchCommand OnSendBack;
 
 private:
 	void CreateControls();
@@ -53,6 +57,7 @@ private:
 	void HandleBatFirst();
 	void HandleBowlFirst();
 	void HandleSkip();
+	void HandleSendBack();
 
 	/** Reads the aim and loft keys now, so they count even when pressed in the same frame as the hit key. */
 	void ReadHeldControls();
@@ -65,6 +70,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
 	TObjectPtr<USceneComponent> Hands;
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<USceneComponent> BodyRoot;
 
 	/** Points along the turf to show where the shot is aimed. */
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
@@ -99,6 +107,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> SkipAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SendBackAction;
 
 	FVector2D Aim = FVector2D::ZeroVector;
 	bool bLoftHeld = false;

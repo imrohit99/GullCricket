@@ -2,7 +2,7 @@
 
 GullCricket is a C++ project for Unreal Engine 5.9 on macOS (Apple silicon). It has one runtime module, `GullCricket`, in `Source/GullCricket`.
 
-The game is box cricket. The design, rules and milestones are in `docs/BASELINE.md`. The user approved it on 16 December 2026. Build one milestone at a time. Milestones 1 and 2 are done.
+The game is box cricket. The design, rules and milestones are in `docs/BASELINE.md`. The user approved it on 16 December 2026. Build one milestone at a time. Milestones 1, 2 and 3 are done.
 
 Rendering is tuned for a fanless M4 MacBook Air with 16 GB. Keep Lumen, Nanite, virtual shadow maps and ray tracing off unless the user asks.
 
@@ -33,7 +33,7 @@ Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Appl
 ## Where things go
 
 - `Source/GullCricket/Rules`: scoring and match state. Keep it free of worlds, actors and graphics.
-- `Source/GullCricket/Flight`: ball flight, batting, bowling, fielding, the computer batter and one-ball simulation. The same limit applies.
+- `Source/GullCricket/Flight`: ball flight, batting, bowling, fielding, running, the computer batter and one-ball simulation. The same limit applies.
 - `Source/GullCricket/Game`: actors, match flow and the scoreboard.
 - `Source/GullCricket/Tests`: automation tests. Add one for every rule or flight change.
 - `Scripts/create_assets.py`: rebuilds the materials, default rules and level. It overwrites them, so do not run it after editing those by hand.

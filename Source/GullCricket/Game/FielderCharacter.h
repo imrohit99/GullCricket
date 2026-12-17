@@ -24,6 +24,12 @@ public:
 
 	void SetShirt(const FLinearColor& Color);
 
+	/** Moves them at once, without running. */
+	void PlaceAt(const FVector& Spot);
+
+	/** Puts a bat in their hands, for the batter at the bowler's end. */
+	void GiveBat();
+
 	/** Runs to a spot on the turf while watching the ball. */
 	void GoTo(const FVector& Spot, const FVector& BallPosition);
 
@@ -38,6 +44,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Fielder")
 	TArray<TObjectPtr<USceneComponent>> Hips;
+
+	UPROPERTY(VisibleAnywhere, Category = "Fielder")
+	TObjectPtr<UStaticMeshComponent> Bat;
 
 	EFieldRole Role = EFieldRole::Cover;
 	FVector Target = FVector::ZeroVector;

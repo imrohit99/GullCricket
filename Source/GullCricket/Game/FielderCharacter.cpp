@@ -6,8 +6,8 @@ namespace
 {
 	using GullShapes::EShape;
 
-	/** A little faster than fielders run in the simulation, so the body keeps up with it. */
-	constexpr float BodySpeed = 700.f;
+	/** A little faster than anyone runs in the simulation, so the body keeps up with it. */
+	constexpr float BodySpeed = 950.f;
 	constexpr float HipHeight = 88.f;
 	constexpr float CrouchDrop = 38.f;
 }
@@ -27,6 +27,8 @@ AFielderCharacter::AFielderCharacter()
 	{
 		Body.Add(GullShapes::Add(this, Upper, Side < 0.f ? TEXT("ArmLeft") : TEXT("ArmRight"), EShape::Cylinder, FVector(10.f, 10.f, 52.f), FVector(24.f, Side * 20.f, 32.f), FRotator(-70.f, Side * -12.f, 0.f)));
 	}
+	Bat = GullShapes::Add(this, Upper, TEXT("Bat"), EShape::Cube, FVector(5.f, 11.f, 80.f), FVector(48.f, 20.f, -20.f), FRotator(15.f, 0.f, 0.f));
+	Bat->SetVisibility(false);
 	for (const float Side : { -1.f, 1.f })
 	{
 		USceneComponent* Hip = CreateDefaultSubobject<USceneComponent>(Side < 0.f ? TEXT("HipLeft") : TEXT("HipRight"));
@@ -53,11 +55,22 @@ void AFielderCharacter::SetShirt(const FLinearColor& Color)
 	GullShapes::Paint(Body[0], Color);
 }
 
+void AFielderCharacter::PlaceAt(const FVector& Spot)
+{
+	Target = FVector(Spot.X, Spot.Y, 0.f);
+	SetActorLocation(Target);
+}
+
+void AFielderCharacter::GiveBat()
+{
+	GullShapes::Paint(Bat, FLinearColor(0.75f, 0.55f, 0.3f));
+	Bat->SetVisibility(true);
+}
+
 void AFielderCharacter::TakeRole(EFieldRole InRole)
 {
 	Role = InRole;
-	Target = FFieldingTeam::HomeOf(Role);
-	SetActorLocation(Target);
+	PlaceAt(FFieldingTeam::HomeOf(Role));
 }
 
 void AFielderCharacter::GoTo(const FVector& Spot, const FVector& BallPosition)

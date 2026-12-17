@@ -27,6 +27,8 @@ namespace
 	const FLinearColor PlayerShirt(0.04f, 0.2f, 0.75f);
 	const FLinearColor ComputerShirt(0.75f, 0.06f, 0.05f);
 	constexpr float BreakSeconds = 8.f;
+	/** The partner runs on the off side of the pitch, clear of the bowler and the other batter. */
+	constexpr float PartnerY = 125.f;
 }
 
 ABoxCricketGameMode::ABoxCricketGameMode()
@@ -65,6 +67,10 @@ void ABoxCricketGameMode::StartPlay()
 		Fielders.Add(Fielder);
 	}
 
+	Partner = World->SpawnActor<AFielderCharacter>();
+	Partner->GiveBat();
+	Partner->PlaceAt(FVector(FRunningPair::CreaseAt(EPitchEnd::Bowler), PartnerY, 0.f));
+
 	APlayerController* Player = World->GetFirstPlayerController();
 	Batter = Player ? Cast<ABatterPawn>(Player->GetPawn()) : nullptr;
 	if (Batter)
@@ -75,6 +81,7 @@ void ABoxCricketGameMode::StartPlay()
 		Batter->OnSwing.BindUObject(this, &ABoxCricketGameMode::HandleSwing);
 		Batter->OnChoice.BindUObject(this, &ABoxCricketGameMode::HandleChoice);
 		Batter->OnSkip.BindUObject(this, &ABoxCricketGameMode::HandleSkip);
+		Batter->OnSendBack.BindUObject(this, &ABoxCricketGameMode::HandleSendBack);
 		Batter->OnRestart.BindUObject(this, &ABoxCricketGameMode::OfferChoice);
 	}
 
@@ -139,6 +146,7 @@ void ABoxCricketGameMode::StartInnings()
 	Arena->ResetStumps();
 	Arena->HidePitchMarker();
 	Bowler->SetShirt(FieldingShirt);
+	Partner->SetShirt(BattingShirt);
 	Bowler->StandAtMark();
 	for (AFielderCharacter* Fielder : Fielders)
 	{
@@ -167,6 +175,12 @@ void ABoxCricketGameMode::PlanBall()
 	Computer.Face(ComputerBatting, Plan, FComputerBatter::PressureFor(Innings.RunsNeeded(), Innings.BallsLeft(State().Rules)), Random);
 }
 
+void ABoxCricketGameMode::BeginSim()
+{
+	// A batter left alone has nobody to run with.
+	Sim.Begin(Plan, Batting, Random.RandRange(0, MAX_int32 - 1), &Fielding, State().Innings().IsLastBatterAlone() ? nullptr : &Running);
+}
+
 void ABoxCricketGameMode::SetUpBall()
 {
 	ReleaseTestKeys();
@@ -175,6 +189,8 @@ void ABoxCricketGameMode::SetUpBall()
 	EventsShown = 0;
 	State().bSwung = false;
 	State().BallSpeedKph = 0.f;
+	State().bCanRun = false;
+	State().RunsThisBall = 0;
 
 	Arena->ResetStumps();
 	Arena->ShowPitchMarker(Plan.PitchPoint);
@@ -188,7 +204,7 @@ void ABoxCricketGameMode::SetUpBall()
 
 void ABoxCricketGameMode::ReleaseBall()
 {
-	Sim.Begin(Plan, Batting, Random.RandRange(0, MAX_int32 - 1), &Fielding);
+	BeginSim();
 	State().BallSpeedKph = Plan.Release.Velocity.Size() * 0.036f;
 	EnterPhase(EMatchPhase::BallLive);
 }
@@ -248,6 +264,7 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 		break;
 	}
 	ShowFielders();
+	ShowRunners();
 }
 
 void ABoxCricketGameMode::TickLiveBall(float DeltaSeconds)
@@ -256,15 +273,25 @@ void ABoxCricketGameMode::TickLiveBall(float DeltaSeconds)
 	{
 		PlaySwing(Computer.GetAim(), Computer.IsLofted());
 	}
+	if (!State().IsPlayerBatting() && Computer.WantsToRun(Sim))
+	{
+		Sim.CallRun();
+	}
 
 	Sim.Advance(DeltaSeconds);
 	ShowNewEvents();
+	if (State().bCanRun != Sim.CanRun() || State().RunsThisBall != Sim.GetRunsCompleted())
+	{
+		State().bCanRun = Sim.CanRun();
+		State().RunsThisBall = Sim.GetRunsCompleted();
+		State().OnMatchChanged.Broadcast();
+	}
 	if (Sim.IsDead())
 	{
 		ScoreBall();
 		const FInningsState& Innings = State().Innings();
-		UE_LOG(LogGullCricket, Display, TEXT("%s: %s%s, timing %s %+.0f ms. Score %d/%d after %s overs"),
-			State().IsPlayerBatting() ? TEXT("Player") : TEXT("Computer"), *State().LastResult.ToShortString(), State().bDropped ? TEXT(" (dropped)") : TEXT(""),
+		UE_LOG(LogGullCricket, Display, TEXT("%s: %s%s%s, ran %d, timing %s %+.0f ms. Score %d/%d after %s overs"),
+			State().IsPlayerBatting() ? TEXT("Player") : TEXT("Computer"), *State().LastResult.ToShortString(), State().bDropped ? TEXT(" (dropped)") : TEXT(""), State().bOverthrown ? TEXT(" (overthrow)") : TEXT(""), Sim.GetRunsCompleted(),
 			*UEnum::GetDisplayValueAsText(State().Timing).ToString(), State().TimingError * 1000.f,
 			Innings.Runs, Innings.Wickets, *Innings.OversText(State().Rules));
 		EnterPhase(EMatchPhase::BallDead);
@@ -276,6 +303,7 @@ void ABoxCricketGameMode::ScoreBall()
 	ABoxCricketGameState& Game = State();
 	Game.Timing = Sim.GetQuality();
 	Game.bDropped = Sim.WasDropped();
+	Game.bOverthrown = Sim.WasOverthrown();
 	Game.LastResult = FBoxCricketRules::Resolve(Game.Rules, Sim.GetEvents(), Game.Innings().bFreeHit);
 	bOverFinished = Game.Match.Current().ApplyDelivery(Game.Rules, Game.LastResult) && !Game.Innings().IsOver();
 }
@@ -317,7 +345,7 @@ void ABoxCricketGameMode::SkipComputerInnings()
 	while (!Game.Innings().IsOver())
 	{
 		PlanBall();
-		Sim.Begin(Plan, Batting, Random.RandRange(0, MAX_int32 - 1), &Fielding);
+		BeginSim();
 		FComputerBatter::PlayOut(Sim, Computer, Batting.SwingLead);
 		ScoreBall();
 	}
@@ -336,9 +364,13 @@ void ABoxCricketGameMode::ShowNewEvents()
 		{
 			Arena->FlashNet(Event.Net, Sim.GetBall().Position.Y);
 		}
-		else if (Event.Type == EDeliveryEventType::StumpsBroken)
+		else if (Event.Type == EDeliveryEventType::StumpsBroken || Event.Type == EDeliveryEventType::Stumped)
 		{
 			Arena->BreakStumps();
+		}
+		else if (Event.Type == EDeliveryEventType::RunOut)
+		{
+			Arena->BreakStumps(!Event.bAtBattersEnd);
 		}
 		else if (Event.Type == EDeliveryEventType::Bounced)
 		{
@@ -375,6 +407,23 @@ void ABoxCricketGameMode::ShowFielders()
 	}
 }
 
+void ABoxCricketGameMode::ShowRunners()
+{
+	const FInningsState& Innings = State().Innings();
+	const FRunningPair& Pair = Sim.GetRunners();
+	const bool bBallInPlay = (State().Phase == EMatchPhase::BallLive || State().Phase == EMatchPhase::BallDead) && Pair.IsActive();
+
+	// The scoreboard has already moved on by the time the ball is dead, so ask the ball itself who was there.
+	Partner->SetActorHiddenInGame(State().Phase == EMatchPhase::BallDead ? !Pair.IsActive() : Innings.IsLastBatterAlone());
+	const float PartnerX = bBallInPlay ? Pair.GetRunner(1).X : FRunningPair::CreaseAt(EPitchEnd::Bowler);
+	Partner->GoTo(FVector(PartnerX, PartnerY, 0.f), bBallInPlay ? Sim.GetDisplayPosition() : FVector::ZeroVector);
+
+	if (Batter && bBallInPlay && (Pair.IsRunning() || Sim.GetRunsCompleted() > 0))
+	{
+		Batter->RunTo(Pair.GetRunner(0).X, Pair.IsRunning() && !Sim.IsDead());
+	}
+}
+
 void ABoxCricketGameMode::PlaySwing(const FVector2D& Aim, bool bLofted)
 {
 	if (!Sim.Swing(Aim, bLofted))
@@ -391,7 +440,17 @@ void ABoxCricketGameMode::PlaySwing(const FVector2D& Aim, bool bLofted)
 
 void ABoxCricketGameMode::HandleSwing(const FVector2D& Aim, bool bLofted)
 {
-	if (State().Phase == EMatchPhase::BallLive && State().IsPlayerBatting())
+	if (State().Phase != EMatchPhase::BallLive || !State().IsPlayerBatting())
+	{
+		return;
+	}
+	// The same button hits the ball, then calls the runs.
+	if (Sim.CanRun())
+	{
+		Sim.CallRun();
+		UE_LOG(LogGullCricket, Display, TEXT("Run called"));
+	}
+	else
 	{
 		PlaySwing(Aim, bLofted);
 	}
@@ -402,6 +461,14 @@ void ABoxCricketGameMode::HandleChoice(bool bBatFirst)
 	if (State().Phase == EMatchPhase::ChooseInnings)
 	{
 		StartMatch(bBatFirst);
+	}
+}
+
+void ABoxCricketGameMode::HandleSendBack()
+{
+	if (State().Phase == EMatchPhase::BallLive && State().IsPlayerBatting())
+	{
+		Sim.SendBack();
 	}
 }
 
@@ -466,6 +533,18 @@ void ABoxCricketGameMode::TickAutoBat()
 			else
 			{
 				HandleSwing(FVector2D(Random.FRandRange(-1.f, 1.f), 1.f), Random.FRand() < 0.4f);
+			}
+		}
+		else if (State().IsPlayerBatting() && Computer.WantsToRun(Sim))
+		{
+			if (Mode == 3)
+			{
+				ReleaseTestKeys();
+				TapTestKey(EKeys::SpaceBar);
+			}
+			else
+			{
+				HandleSwing(FVector2D::ZeroVector, false);
 			}
 		}
 		break;

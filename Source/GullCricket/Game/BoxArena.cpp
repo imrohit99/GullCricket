@@ -13,7 +13,8 @@ namespace
 	const FLinearColor StraightNetColor(1.f, 0.6f, 0.1f);
 	const FLinearColor PlainNetColor(0.75f, 0.8f, 0.85f);
 
-	constexpr int32 BatterStumpParts = 5;
+	/** Three stumps and two bails at each end. */
+	constexpr int32 PartsPerEnd = 5;
 }
 
 ABoxArena::ABoxArena()
@@ -158,14 +159,15 @@ void ABoxArena::Tick(float DeltaSeconds)
 	{
 		StumpFall = FMath::Min(1.f, StumpFall + DeltaSeconds * 2.5f);
 		const float Drop = StumpFall * StumpFall;
-		for (int32 Index = 0; Index < BatterStumpParts; ++Index)
+		for (int32 Index = 0; Index < PartsPerEnd; ++Index)
 		{
-			const FTransform& Home = StumpHomes[Index];
+			const int32 Part = Index + (bBowlersStumps ? PartsPerEnd : 0);
+			const FTransform& Home = StumpHomes[Part];
 			const float Spread = (Index % 3 - 1) * 25.f;
 			const bool bBail = Index >= 3;
 			FVector Location = Home.GetLocation() + FVector(-70.f * StumpFall, Spread * StumpFall, 0.f);
 			Location.Z = FMath::Lerp(Home.GetLocation().Z + (bBail ? 60.f * StumpFall * (1.f - StumpFall) * 4.f : 0.f), 3.0, Drop);
-			Stumps[Index]->SetRelativeLocationAndRotation(Location, FRotator(85.f * Drop, Spread * Drop, bBail ? 220.f * StumpFall : 0.f));
+			Stumps[Part]->SetRelativeLocationAndRotation(Location, FRotator(85.f * Drop, Spread * Drop, bBail ? 220.f * StumpFall : 0.f));
 		}
 	}
 
@@ -188,15 +190,16 @@ void ABoxArena::HidePitchMarker()
 	PitchMarker->SetVisibility(false);
 }
 
-void ABoxArena::BreakStumps()
+void ABoxArena::BreakStumps(bool bBowlersEnd)
 {
+	bBowlersStumps = bBowlersEnd;
 	StumpFall = 0.f;
 }
 
 void ABoxArena::ResetStumps()
 {
 	StumpFall = -1.f;
-	for (int32 Index = 0; Index < BatterStumpParts; ++Index)
+	for (int32 Index = 0; Index < Stumps.Num(); ++Index)
 	{
 		Stumps[Index]->SetRelativeTransform(StumpHomes[Index]);
 	}
