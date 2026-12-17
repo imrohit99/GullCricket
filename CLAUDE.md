@@ -34,7 +34,7 @@ MCP tools change live assets, so commit before a long editing session.
 
 ## Git
 
-- Commit after each change the user approves.
-- Do not push or add a remote unless the user asks.
+- Commit and push to `origin` (the private GitHub repo `imrohit99/StarterGame`) after each change the user approves.
+- Never force-push, and keep the repo private unless the user asks.
 - Binary assets go through Git LFS. `Binaries`, `Intermediate`, `Saved` and `DerivedDataCache` are generated and ignored.
 - Keep the project outside OneDrive, iCloud Drive and other synced folders.
