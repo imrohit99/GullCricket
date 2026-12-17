@@ -30,10 +30,14 @@ public:
 	/** Runs to a spot on the turf while watching the ball. */
 	void GoTo(const FVector& Spot, const FVector& BallPosition);
 
+	/** Down and ready while the ball is on its way or in play. */
+	void SetAlert(bool bOn) { bAlert = bOn; }
+
 	/** Says whether they have the ball. Letting go of it plays a throw. */
 	void SetHolding(bool bHas);
 
 	FVector GetHandLocation() const;
+	const UCricketerBody* GetBody() const { return Body; }
 	bool IsCrouching() const;
 
 private:
@@ -44,8 +48,10 @@ private:
 	FVector Target = FVector::ZeroVector;
 	FVector Watching = FVector::ZeroVector;
 	float Running = 0.f;
-	float Crouch = 0.f;
+	float Alert = 0.f;
 	float ThrowTime = -1.f;
+	float PickUpTime = -1.f;
+	bool bAlert = false;
 	bool bHolding = false;
 	bool bIsBatter = false;
 };

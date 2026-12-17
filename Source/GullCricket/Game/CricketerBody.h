@@ -2,6 +2,7 @@
 
 #include "Components/SkeletalMeshComponent.h"
 #include "CoreMinimal.h"
+#include "Game/CricketPoses.h"
 #include "Game/CricketerAnim.h"
 #include "CricketerBody.generated.h"
 
@@ -45,8 +46,11 @@ public:
 	FCricketerPose& Pose() { return Wanted; }
 	void ApplyPose();
 
-	/** Puts the bat here, with both hands on it or only the right. The blade hangs down from the hands and faces +X. */
-	void HoldBat(const FTransform& World, bool bBothHands);
+	/**
+	 * Takes a pose with the bat in it. Running from 0 to 1 blends into a jog with the bat carried in the right hand.
+	 * Sets the pose and applies it.
+	 */
+	void HoldBat(const CricketPoses::FBatting& Batting, float Running, bool bBothHands = false);
 
 	FVector ToBody(const FVector& World) const { return GetComponentTransform().InverseTransformPosition(World); }
 	FVector RightHandLocation() const;

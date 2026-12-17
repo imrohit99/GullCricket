@@ -29,6 +29,7 @@ public:
 
 	/** Where the ball is while the bowler holds it. */
 	FVector GetHandLocation() const;
+	const UCricketerBody* GetBody() const { return Body; }
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Bowler")
@@ -37,6 +38,7 @@ private:
 	float RunUpSeconds = 1.f;
 	float Elapsed = -1.f;
 	float Running = 0.f;
+	FVector Watching = FVector::ZeroVector;
 	bool bFielding = false;
 	bool bMoving = false;
 };

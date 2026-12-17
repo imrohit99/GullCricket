@@ -473,11 +473,11 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 	case EMatchPhase::Toss:
 	case EMatchPhase::ChooseInnings:
 	case EMatchPhase::Finished:
-		Ball->MoveTo(Bowler->GetHandLocation());
+		Ball->StayInHandOf(Bowler->GetBody());
 		break;
 
 	case EMatchPhase::TossLost:
-		Ball->MoveTo(Bowler->GetHandLocation());
+		Ball->StayInHandOf(Bowler->GetBody());
 		if (PhaseTime >= 3.5f)
 		{
 			StartMatch(State().bPlayerBatsFirst);
@@ -485,7 +485,7 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 		break;
 
 	case EMatchPhase::InningsBreak:
-		Ball->MoveTo(Bowler->GetHandLocation());
+		Ball->StayInHandOf(Bowler->GetBody());
 		if (PhaseTime >= BreakSeconds)
 		{
 			SetUpBall();
@@ -493,7 +493,7 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 		break;
 
 	case EMatchPhase::DeliverySetup:
-		Ball->MoveTo(Bowler->GetHandLocation());
+		Ball->StayInHandOf(Bowler->GetBody());
 		if (!State().IsPlayerBatting())
 		{
 			// The player starts the run-up when they are ready.
@@ -507,7 +507,7 @@ void ABoxCricketGameMode::Tick(float DeltaSeconds)
 		break;
 
 	case EMatchPhase::RunUp:
-		Ball->MoveTo(Bowler->GetHandLocation());
+		Ball->StayInHandOf(Bowler->GetBody());
 		if (!State().IsPlayerBatting() && !State().bReleased)
 		{
 			TickBowlingAim(DeltaSeconds);
@@ -717,6 +717,7 @@ void ABoxCricketGameMode::ShowFielders()
 	const TArray<FFielder>& Team = Sim.GetTeam().GetFielders();
 	const FVector Watching = bBallInPlay ? Sim.GetDisplayPosition() : FDeliveryPlanner::ReleasePoint();
 	const int32 Holder = bBallInPlay ? Sim.GetHolder() : INDEX_NONE;
+	const bool bAlert = State().Phase == EMatchPhase::RunUp || State().Phase == EMatchPhase::BallLive;
 
 	for (int32 Index = 0; Index < Fielders.Num(); ++Index)
 	{
@@ -724,6 +725,7 @@ void ABoxCricketGameMode::ShowFielders()
 		if (AFielderCharacter* Fielder = Fielders[Index])
 		{
 			Fielder->GoTo(bPlaying ? Team[Index].Position : FFieldingTeam::HomeOf(static_cast<EFieldRole>(Index)), Watching);
+			Fielder->SetAlert(bAlert);
 			Fielder->SetHolding(Holder == Index);
 		}
 		else if (bPlaying && !Team[Index].Position.Equals(FFieldingTeam::HomeOf(EFieldRole::Bowler), 1.f))
@@ -735,7 +737,14 @@ void ABoxCricketGameMode::ShowFielders()
 	if (bBallInPlay)
 	{
 		const AFielderCharacter* Hands = Fielders.IsValidIndex(Holder) ? Fielders[Holder].Get() : nullptr;
-		Ball->MoveTo(Holder == INDEX_NONE ? Sim.GetDisplayPosition() : Hands ? Hands->GetHandLocation() : Bowler->GetHandLocation());
+		if (Holder == INDEX_NONE)
+		{
+			Ball->MoveTo(Sim.GetDisplayPosition());
+		}
+		else
+		{
+			Ball->StayInHandOf(Hands ? Hands->GetBody() : Bowler->GetBody());
+		}
 	}
 }
 

@@ -7,9 +7,11 @@
 #include "Engine/LocalPlayer.h"
 #include "Flight/Batting.h"
 #include "Flight/BoxGeometry.h"
+#include "Game/CricketPoses.h"
 #include "Game/CricketerBody.h"
 #include "Game/ShapeBuilder.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -18,20 +20,6 @@ namespace
 {
 	/** A right-hander stands on the leg side of the ball, side-on. */
 	const FVector StanceFeet(GullBox::ContactX - 25.f, -66.f, 0.f);
-
-	/** Where the hands are, from the feet, and how the bat is turned. */
-	struct FGrip
-	{
-		FVector Hands;
-		FRotator Bat;
-	};
-	const FGrip Stance = { FVector(4.f, 38.f, 86.f), FRotator(-26.f, 0.f, 4.f) };
-	const FGrip Backlift = { FVector(-30.f, 30.f, 112.f), FRotator(-150.f, 0.f, 12.f) };
-
-	FGrip Blend(const FGrip& A, const FGrip& B, float Alpha)
-	{
-		return { FMath::Lerp(A.Hands, B.Hands, Alpha), FMath::Lerp(A.Bat, B.Bat, Alpha) };
-	}
 }
 
 ABatterPawn::ABatterPawn()
@@ -59,6 +47,10 @@ ABatterPawn::ABatterPawn()
 	AimArrow = GullShapes::Add(this, AimPivot, TEXT("AimArrow"), GullShapes::EShape::Cube, FVector(170.f, 9.f, 0.6f), FVector(235.f, 0.f, 0.f));
 	AimArrow->SetCastShadow(false);
 }
+
+static TAutoConsoleVariable<FString> CVarView(
+	TEXT("gull.View"), TEXT(""),
+	TEXT("For checking poses. Holds the camera at \"x y z pitch yaw fov\". Empty gives the normal view."));
 
 void ABatterPawn::LookFromBowlersEnd(bool bBowlersEnd)
 {
@@ -251,58 +243,27 @@ void ABatterPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	AimPivot->SetRelativeRotation(FRotator(0.f, FBattingModel::AimToAngle(ReadAim()), 0.f));
 
+	TArray<FString> View;
+	if (CVarView.GetValueOnGameThread().ParseIntoArrayWS(View) == 6)
+	{
+		Camera->SetRelativeLocationAndRotation(FVector(FCString::Atof(*View[0]), FCString::Atof(*View[1]), FCString::Atof(*View[2])), FRotator(FCString::Atof(*View[3]), FCString::Atof(*View[4]), 0.f));
+		Camera->SetFieldOfView(FCString::Atof(*View[5]));
+	}
+
 	Running = FMath::FInterpTo(Running, bRunningNow ? 1.f : 0.f, DeltaSeconds, 14.f);
 	const bool bAway = !IsAtHome();
 	Body->SetRelativeRotation(FRotator(0.f, bAway ? RunFacing : 0.f, 0.f));
 
-	FCricketerPose& Pose = Body->Pose();
-	Pose = FCricketerPose();
-	const FVector Feet = BodyRoot->GetComponentLocation();
-
 	if (bAway)
 	{
-		// Carrying the bat in the right hand.
-		Pose.Run = Running;
-		const FVector Hand = Body->GetComponentTransform().TransformPosition(FVector(-30.f, 22.f, 86.f));
-		Body->HoldBat(FTransform(FRotator(Running * 55.f - 12.f, RunFacing + 90.f, 0.f), Hand), false);
-		Body->ApplyPose();
+		Body->HoldBat(CricketPoses::WaitingWithBat(), Running);
 		return;
 	}
-
-	// Back, down through the ball at SwingLead, then up into the follow-through.
-	const FGrip Contact = { FVector(16.f, 42.f, 84.f), FRotator(10.f, SwingYaw * 0.4f, 0.f) };
-	const FGrip Finish = { bSwingLofted ? FVector(26.f, 20.f, 152.f) : FVector(32.f, 32.f, 120.f), FRotator(bSwingLofted ? 175.f : 105.f, SwingYaw * 0.6f, 0.f) };
-	FGrip Now = Stance;
-	float Through = 0.f;
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaSeconds;
-		const float BackliftEnd = SwingLead * 0.4f;
-		if (SwingTime < BackliftEnd)
-		{
-			Now = Blend(Stance, Backlift, SwingTime / BackliftEnd);
-			Through = -SwingTime / BackliftEnd;
-		}
-		else if (SwingTime < SwingLead)
-		{
-			const float Alpha = (SwingTime - BackliftEnd) / (SwingLead - BackliftEnd);
-			Now = Blend(Backlift, Contact, Alpha);
-			Through = Alpha - 1.f;
-		}
-		else
-		{
-			Through = FMath::InterpEaseOut(0.f, 1.f, FMath::Min((SwingTime - SwingLead) / 0.28f, 1.f), 2.f);
-			Now = Blend(Contact, Finish, Through);
-		}
+		Body->HoldBat(CricketPoses::Shot(SwingTime, SwingLead, SwingYaw, bSwingLofted), 0.f, true);
+		return;
 	}
-
-	Pose.Crouch = 13.f;
-	Pose.Stance = 14.f;
-	Pose.Lean = 20.f - 12.f * FMath::Max(Through, 0.f);
-	// The shoulders turn away for the backlift and come round with the shot.
-	Pose.Twist = Through * (Through < 0.f ? 18.f : 48.f);
-	// Watching the bowler, who is to the left of a right-hander standing side-on.
-	Pose.HeadTurn = 68.f - FMath::Max(Through, 0.f) * 30.f;
-	Body->HoldBat(FTransform(Now.Bat, Feet + Now.Hands), true);
-	Body->ApplyPose();
+	Body->HoldBat(CricketPoses::BattingStance(), 0.f, true);
 }

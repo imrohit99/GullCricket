@@ -1,11 +1,15 @@
 #include "Game/CricketBall.h"
 #include "Components/StaticMeshComponent.h"
 #include "Flight/BoxGeometry.h"
+#include "Game/CricketerBody.h"
 #include "Game/ShapeBuilder.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 ACricketBall::ACricketBall()
 {
+	// After the bodies have moved, so a held ball stays in the hand.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 
@@ -26,8 +30,28 @@ void ACricketBall::BeginPlay()
 	GullShapes::Paint(Spot, FLinearColor(0.004f, 0.004f, 0.004f));
 }
 
-void ACricketBall::MoveTo(const FVector& Position)
+void ACricketBall::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Hand.IsValid())
+	{
+		Place(Hand->RightHandLocation());
+	}
+}
+
+void ACricketBall::Place(const FVector& Position)
 {
 	SetActorLocation(Position);
 	Spot->SetWorldLocation(FVector(Position.X, Position.Y, 1.4f));
+}
+
+void ACricketBall::MoveTo(const FVector& Position)
+{
+	Hand = nullptr;
+	Place(Position);
+}
+
+void ACricketBall::StayInHandOf(const UCricketerBody* Cricketer)
+{
+	Hand = Cricketer;
 }

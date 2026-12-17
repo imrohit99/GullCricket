@@ -63,6 +63,8 @@ void UCricketerBody::BuildParts(AActor* Owner, bool bInBatter, int32 InLook)
 void UCricketerBody::BeginPlay()
 {
 	Super::BeginPlay();
+	// Pose the body after its owner has moved the bat, or the hands trail a frame behind it.
+	AddTickPrerequisiteActor(GetOwner());
 	if (UCricketerAnim* Anim = Cast<UCricketerAnim>(GetAnimInstance()))
 	{
 		Anim->Idle = Idle;
@@ -127,24 +129,36 @@ void UCricketerBody::ApplyPose()
 	}
 }
 
-void UCricketerBody::HoldBat(const FTransform& World, bool bBothHands)
+void UCricketerBody::HoldBat(const CricketPoses::FBatting& Batting, float Running, bool bBothHands)
 {
 	if (!Bat)
 	{
 		return;
 	}
-	Bat->SetWorldTransform(World);
-	// The palms close round the handle, so each wrist stops a little short of it on the side the arm comes from.
-	const FVector Chest = GetSocketLocation(TEXT("spine_05"));
-	auto WristFor = [&](float Along)
+	Wanted = Batting.Body;
+	// The top hand is the left for a right-hander. The right hand is nearer the blade.
+	Wanted.GripAxis = Batting.Blade;
+	Wanted.RightHand = Batting.Hands + Batting.Blade * 6.5f;
+	Wanted.LeftHand = Batting.Hands - Batting.Blade * 5.f;
+	Wanted.RightGrip = 1.f;
+	Wanted.LeftGrip = bBothHands ? 1.f : 0.f;
+	FTransform InBody = Batting.BatTransform();
+
+	if (Running > 0.01f)
 	{
-		const FVector Palm = World.TransformPosition(FVector(0.f, 0.f, Along));
-		return ToBody(Palm + (Chest - Palm).GetSafeNormal() * 7.5f);
-	};
-	Wanted.RightHand = WristFor(-9.f);
-	Wanted.LeftHand = WristFor(4.f);
-	Wanted.RightReach = 1.f;
-	Wanted.LeftReach = bBothHands ? 1.f : 0.f;
+		// The arms swing with the jog, and the bat goes where the right hand takes it.
+		FCricketerPose Jogging;
+		Jogging.Run = 1.f;
+		Jogging.Lean = 10.f;
+		Jogging.RightCurl = 0.95f;
+		Wanted = FCricketerPose::Blend(Wanted, Jogging, Running);
+		const FVector Hand = ToBody(RightHandLocation());
+		const FVector Hang = FVector(-0.12f, 0.75f, -0.62f).GetSafeNormal();
+		const FTransform Carried(FRotationMatrix::MakeFromZX(-Hang, FVector(0.f, 0.6f, 0.8f)).ToQuat(), Hand - Hang * 5.f);
+		InBody.Blend(InBody, Carried, Running);
+	}
+	Bat->SetWorldTransform(InBody * GetComponentTransform());
+	ApplyPose();
 }
 
 FVector UCricketerBody::RightHandLocation() const
