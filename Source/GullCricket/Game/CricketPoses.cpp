@@ -71,21 +71,21 @@ namespace
 		FVector LookAt;
 	};
 
-	const FVector Bowler(1500.f, 60.f, 170.f);
-	const FVector Pitch(170.f, 75.f, 10.f);
+	const FVector AtBowler(1500.f, 60.f, 170.f);
+	const FVector AtPitch(170.f, 75.f, 10.f);
 	const FVector AtBat(75.f, 85.f, 20.f);
 
 	const FDriveKey Drive[] = {
 		// Waiting: feet apart, knees soft, and the bat held up behind.
-		{ -0.883f, FVector(-31.f, -20.f, -10.f), 5.f, 36.f, -8.f, 6.f, FVector(-16.f, 5.f, 0.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 107.f), FVector(-0.87f, 0.22f, 0.45f), FVector(0.20f, 0.95f, 0.20f), FVector(33.f, 7.f, -22.f), FVector(-35.f, 6.f, 19.f), Bowler },
-		{ -0.749f, FVector(-27.f, -19.f, -11.f), 4.f, 38.f, -10.f, 9.f, FVector(-8.f, 5.f, 2.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 108.f), FVector(-0.87f, 0.18f, 0.46f), FVector(0.20f, 0.95f, 0.20f), FVector(31.f, 10.f, -23.f), FVector(-34.f, 4.f, 21.f), Bowler },
+		{ -0.883f, FVector(-31.f, -20.f, -10.f), 5.f, 36.f, -8.f, 6.f, FVector(-16.f, 5.f, 0.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 107.f), FVector(-0.87f, 0.22f, 0.45f), FVector(0.20f, 0.95f, 0.20f), FVector(33.f, 7.f, -22.f), FVector(-35.f, 6.f, 19.f), AtBowler },
+		{ -0.749f, FVector(-27.f, -19.f, -11.f), 4.f, 38.f, -10.f, 9.f, FVector(-8.f, 5.f, 2.f), 0.f, 0.f, FVector(-53.f, 0.f, 0.f), 0.f, 0.f, FVector(-38.f, 47.f, 108.f), FVector(-0.87f, 0.18f, 0.46f), FVector(0.20f, 0.95f, 0.20f), FVector(31.f, 10.f, -23.f), FVector(-34.f, 4.f, 21.f), AtBowler },
 		// The front foot goes, as the bat starts up.
-		{ -0.616f, FVector(-21.f, -17.f, -14.f), 2.f, 40.f, -11.f, 12.f, FVector(8.f, 5.f, 5.f), -8.f, 7.f, FVector(-53.f, 0.f, 0.f), 2.f, 0.f, FVector(-38.f, 46.f, 109.f), FVector(-0.82f, 0.10f, 0.57f), FVector(0.20f, 0.95f, 0.20f), FVector(23.f, 10.f, -31.f), FVector(-27.f, -1.f, 29.f), Bowler },
-		{ -0.483f, FVector(-15.f, -14.f, -16.f), 2.f, 41.f, -14.f, 13.f, FVector(26.f, 9.f, 8.f), -22.f, 23.f, FVector(-54.f, 0.f, 0.f), 5.f, 0.f, FVector(-36.f, 47.f, 111.f), FVector(-0.71f, 0.00f, 0.70f), FVector(0.20f, 0.95f, 0.20f), FVector(15.f, 5.f, -37.f), FVector(-19.f, -6.f, 35.f), Pitch },
+		{ -0.616f, FVector(-21.f, -17.f, -14.f), 2.f, 40.f, -11.f, 12.f, FVector(8.f, 5.f, 5.f), -8.f, 7.f, FVector(-53.f, 0.f, 0.f), 2.f, 0.f, FVector(-38.f, 46.f, 109.f), FVector(-0.82f, 0.10f, 0.57f), FVector(0.20f, 0.95f, 0.20f), FVector(23.f, 10.f, -31.f), FVector(-27.f, -1.f, 29.f), AtBowler },
+		{ -0.483f, FVector(-15.f, -14.f, -16.f), 2.f, 41.f, -14.f, 13.f, FVector(26.f, 9.f, 8.f), -22.f, 23.f, FVector(-54.f, 0.f, 0.f), 5.f, 0.f, FVector(-36.f, 47.f, 111.f), FVector(-0.71f, 0.00f, 0.70f), FVector(0.20f, 0.95f, 0.20f), FVector(15.f, 5.f, -37.f), FVector(-19.f, -6.f, 35.f), AtPitch },
 		// The bat at its highest, with the back elbow up.
-		{ -0.349f, FVector(-7.f, -12.f, -16.f), 12.f, 49.f, -24.f, 9.f, FVector(33.f, 9.f, 5.f), -20.f, 39.f, FVector(-55.f, 0.f, 0.f), 8.f, 0.f, FVector(-34.f, 29.f, 100.f), FVector(-0.51f, -0.05f, 0.86f), FVector(0.20f, 0.95f, 0.20f), FVector(7.f, -7.f, -39.f), FVector(-8.f, 19.f, 34.f), Pitch },
+		{ -0.349f, FVector(-7.f, -12.f, -16.f), 12.f, 49.f, -24.f, 9.f, FVector(33.f, 9.f, 5.f), -20.f, 39.f, FVector(-55.f, 0.f, 0.f), 8.f, 0.f, FVector(-34.f, 29.f, 100.f), FVector(-0.51f, -0.05f, 0.86f), FVector(0.20f, 0.95f, 0.20f), FVector(7.f, -7.f, -39.f), FVector(-8.f, 19.f, 34.f), AtPitch },
 		// The long stride lands. The head is over the front knee and the back is low.
-		{ -0.216f, FVector(7.f, -17.f, -22.f), 22.f, 50.f, -39.f, -2.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-48.f, 0.f, 0.f), 12.f, 0.f, FVector(-21.f, 48.f, 96.f), FVector(-0.34f, -0.05f, 0.94f), FVector(0.25f, 0.95f, 0.20f), FVector(1.f, -12.f, -38.f), FVector(-17.f, -0.f, 36.f), Pitch },
+		{ -0.216f, FVector(7.f, -17.f, -22.f), 22.f, 50.f, -39.f, -2.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-48.f, 0.f, 0.f), 12.f, 0.f, FVector(-21.f, 48.f, 96.f), FVector(-0.34f, -0.05f, 0.94f), FVector(0.25f, 0.95f, 0.20f), FVector(1.f, -12.f, -38.f), FVector(-17.f, -0.f, 36.f), AtPitch },
 		{ -0.136f, FVector(12.f, -16.f, -21.f), 27.f, 56.f, -38.f, -7.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-42.f, 0.f, 0.f), 16.f, 6.f, FVector(-14.f, 30.f, 77.f), FVector(-0.44f, 0.00f, 0.90f), FVector(0.30f, 0.90f, 0.20f), FVector(12.f, -17.f, -34.f), FVector(-12.f, 28.f, 26.f), AtBat },
 		{ -0.083f, FVector(16.f, -16.f, -19.f), 34.f, 54.f, -36.f, -20.f, FVector(39.f, 9.f, 0.f), 0.f, 46.f, FVector(-36.f, 0.f, 0.f), 20.f, 15.f, FVector(-1.f, 30.f, 68.f), FVector(-0.56f, 0.05f, 0.83f), FVector(0.40f, 0.85f, 0.30f), FVector(29.f, 1.f, -27.f), FVector(-14.f, 32.f, 19.f), AtBat },
 		// Hands lead the bat down.

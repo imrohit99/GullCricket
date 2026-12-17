@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/BatterPawn.h"
+#include "Game/BatterRig.h"
 #include "Game/BowlerCharacter.h"
 #include "Game/BoxArena.h"
 #include "Game/CricketBall.h"
@@ -107,6 +108,7 @@ void ABoxCricketGameMode::StartPlay()
 
 	Random.GenerateNewSeed();
 	AGullPlaytester::StartIfAsked(*this);
+	ABatterRigStage::StartIfAsked(*GetWorld());
 	ShowMainMenu();
 }
 

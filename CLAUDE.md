@@ -38,6 +38,7 @@ Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Appl
 - `Source/GullCricket/Flight`: ball flight, batting, bowling, fielding, running, the computer batter and one-ball simulation. The same limit applies.
 - `Source/GullCricket/Game`: actors, match flow and the scoreboard.
 - `Source/GullCricket/Game/CricketPoses.cpp`: every body pose. See `docs/POSES.md` for how to check one.
+- `Source/GullCricket/Game/BatterRig.cpp`: the detailed batter rig, bones only so far. See `docs/RIG.md`.
 - `Source/GullCricket/Tests`: automation tests. Add one for every rule or flight change.
 - `Scripts/create_assets.py`: rebuilds the materials, default rules and level. It overwrites them, so do not run it after editing those by hand.
 - `Scripts/create_players.py`: imports the Rocketbox people and fits the idle and jog to them. It needs Unreal's mannequins copied into `Content/Characters/Mannequins` first, and they can be deleted afterwards.
