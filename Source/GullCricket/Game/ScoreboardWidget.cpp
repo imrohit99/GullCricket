@@ -3,31 +3,43 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/World.h"
 #include "Game/BoxCricketGameState.h"
 
-#define LOCTEXT_NAMESPACE "Scoreboard"
-
 namespace
 {
-	const FLinearColor Panel(0.01f, 0.015f, 0.03f, 0.78f);
-	const FLinearColor Gold(1.f, 0.75f, 0.2f);
+	const FLinearColor Panel(0.01f, 0.015f, 0.03f, 0.8f);
+	const FLinearColor Gold(1.f, 0.72f, 0.16f);
 	const FLinearColor Soft(0.75f, 0.8f, 0.88f);
+	constexpr int32 MostMenuLines = 6;
 
 	UTextBlock* AddText(UWidgetTree* Tree, UPanelWidget* Parent, int32 Size, const FLinearColor& Color, ETextJustify::Type Justify = ETextJustify::Left)
 	{
 		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>();
 		FSlateFontInfo Font = Text->GetFont();
 		Font.Size = Size;
+		Font.OutlineSettings.OutlineSize = Size >= 20 ? 2 : 1;
+		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.75f);
 		Text->SetFont(Font);
 		Text->SetColorAndOpacity(FSlateColor(Color));
 		Text->SetJustification(Justify);
 		Text->SetShadowOffset(FVector2D(1.0, 1.0));
-		Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+		Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.85f));
 		Parent->AddChild(Text);
 		return Text;
+	}
+
+	UBorder* AddPanel(UWidgetTree* Tree, UCanvasPanel* Canvas, const FMargin& Padding)
+	{
+		UBorder* Border = Tree->ConstructWidget<UBorder>();
+		Border->SetBrushColor(Panel);
+		Border->SetPadding(Padding);
+		Canvas->AddChild(Border);
+		return Border;
 	}
 
 	void Place(UWidget* Widget, const FVector2D& Anchor, const FVector2D& Offset)
@@ -38,6 +50,52 @@ namespace
 		CanvasSlot->SetPosition(Offset);
 		CanvasSlot->SetAutoSize(true);
 	}
+
+	void Show(UWidget* Widget, bool bShow)
+	{
+		Widget->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	void Say(UTextBlock* Text, const FString& Words)
+	{
+		Text->SetText(FText::FromString(Words));
+	}
+
+	/** "1 run" or "2 runs". */
+	FString Count(int32 Number, const TCHAR* Thing)
+	{
+		return FString::Printf(TEXT("%d %s%s"), Number, Thing, Number == 1 ? TEXT("") : TEXT("s"));
+	}
+
+	const TCHAR* StyleName(EDeliveryStyle Style)
+	{
+		switch (Style)
+		{
+		case EDeliveryStyle::Fast:
+			return TEXT("Fast");
+		case EDeliveryStyle::Medium:
+			return TEXT("Medium");
+		case EDeliveryStyle::OffSpin:
+			return TEXT("Off spin");
+		default:
+			return TEXT("Leg spin");
+		}
+	}
+
+	const TCHAR* ReleaseName(EReleaseQuality Quality)
+	{
+		switch (Quality)
+		{
+		case EReleaseQuality::Perfect:
+			return TEXT("Perfect release");
+		case EReleaseQuality::Good:
+			return TEXT("Good release");
+		case EReleaseQuality::Overstepped:
+			return TEXT("Too late, and over the line");
+		default:
+			return TEXT("Loose release");
+		}
+	}
 }
 
 TSharedRef<SWidget> UScoreboardWidget::RebuildWidget()
@@ -47,12 +105,8 @@ TSharedRef<SWidget> UScoreboardWidget::RebuildWidget()
 		UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
 		WidgetTree->RootWidget = Canvas;
 
-		UBorder* ScorePanel = WidgetTree->ConstructWidget<UBorder>();
-		ScorePanel->SetBrushColor(Panel);
-		ScorePanel->SetPadding(FMargin(22.f, 14.f));
-		Canvas->AddChild(ScorePanel);
+		ScorePanel = AddPanel(WidgetTree, Canvas, FMargin(22.f, 14.f));
 		Place(ScorePanel, FVector2D(0.0, 0.0), FVector2D(28.0, 28.0));
-
 		UVerticalBox* Rows = WidgetTree->ConstructWidget<UVerticalBox>();
 		ScorePanel->AddChild(Rows);
 		Side = AddText(WidgetTree, Rows, 13, Gold);
@@ -62,20 +116,37 @@ TSharedRef<SWidget> UScoreboardWidget::RebuildWidget()
 		ThisOver = AddText(WidgetTree, Rows, 18, FLinearColor::White);
 		BatterLine = AddText(WidgetTree, Rows, 14, Soft);
 		FreeHit = AddText(WidgetTree, Rows, 18, Gold);
-		FreeHit->SetText(LOCTEXT("FreeHit", "FREE HIT"));
+		Say(FreeHit, TEXT("FREE HIT"));
 
 		UVerticalBox* Centre = WidgetTree->ConstructWidget<UVerticalBox>();
 		Canvas->AddChild(Centre);
-		Place(Centre, FVector2D(0.5, 0.0), FVector2D(0.0, 110.0));
-		Message = AddText(WidgetTree, Centre, 52, FLinearColor::White, ETextJustify::Center);
-		Detail = AddText(WidgetTree, Centre, 20, Soft, ETextJustify::Center);
+		Place(Centre, FVector2D(0.5, 0.0), FVector2D(0.0, 100.0));
+		Message = AddText(WidgetTree, Centre, 50, FLinearColor::White, ETextJustify::Center);
+		Detail = AddText(WidgetTree, Centre, 20, FLinearColor(0.95f, 0.95f, 0.95f), ETextJustify::Center);
 
-		UBorder* HelpPanel = WidgetTree->ConstructWidget<UBorder>();
-		HelpPanel->SetBrushColor(Panel);
-		HelpPanel->SetPadding(FMargin(18.f, 8.f));
-		Canvas->AddChild(HelpPanel);
+		BarPanel = AddPanel(WidgetTree, Canvas, FMargin(6.f));
+		Place(BarPanel, FVector2D(0.5, 1.0), FVector2D(0.0, -96.0));
+		USizeBox* BarSize = WidgetTree->ConstructWidget<USizeBox>();
+		BarSize->SetWidthOverride(460.f);
+		BarSize->SetHeightOverride(22.f);
+		BarPanel->AddChild(BarSize);
+		Bar = WidgetTree->ConstructWidget<UProgressBar>();
+		BarSize->AddChild(Bar);
+
+		UBorder* HelpPanel = AddPanel(WidgetTree, Canvas, FMargin(18.f, 8.f));
 		Place(HelpPanel, FVector2D(0.5, 1.0), FVector2D(0.0, -24.0));
 		Help = AddText(WidgetTree, HelpPanel, 15, Soft, ETextJustify::Center);
+
+		MenuPanel = AddPanel(WidgetTree, Canvas, FMargin(70.f, 36.f));
+		Place(MenuPanel, FVector2D(0.5, 0.5), FVector2D(0.0, 0.0));
+		UVerticalBox* MenuRows = WidgetTree->ConstructWidget<UVerticalBox>();
+		MenuPanel->AddChild(MenuRows);
+		MenuTitle = AddText(WidgetTree, MenuRows, 46, Gold, ETextJustify::Center);
+		AddText(WidgetTree, MenuRows, 10, Soft);
+		for (int32 Index = 0; Index < MostMenuLines; ++Index)
+		{
+			MenuLines.Add(AddText(WidgetTree, MenuRows, 24, Soft, ETextJustify::Center));
+		}
 	}
 	return Super::RebuildWidget();
 }
@@ -99,6 +170,20 @@ void UScoreboardWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UScoreboardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const ABoxCricketGameState* Game = GetWorld()->GetGameState<ABoxCricketGameState>();
+	const float Fill = Game && Game->Menu == EGullMenu::None ? Game->ReleaseBar : -1.f;
+	Show(BarPanel, Fill >= 0.f);
+	if (Fill >= 0.f)
+	{
+		// Green close to full, and red once it is too late.
+		Bar->SetPercent(FMath::Min(Fill, 1.f));
+		Bar->SetFillColorAndOpacity(Fill > 1.04f ? FLinearColor(0.9f, 0.05f, 0.03f) : Fill > 0.92f ? FLinearColor(0.1f, 0.85f, 0.15f) : Gold);
+	}
+}
+
 FString UScoreboardWidget::GetScoreText() const
 {
 	return Score->GetText().ToString();
@@ -109,6 +194,23 @@ FString UScoreboardWidget::GetMessageText() const
 	return Message->GetText().ToString() + TEXT(" ") + Detail->GetText().ToString();
 }
 
+void UScoreboardWidget::ShowMenu(const ABoxCricketGameState& Game)
+{
+	Show(MenuPanel, Game.Menu != EGullMenu::None);
+	Say(MenuTitle, Game.Menu == EGullMenu::Pause ? TEXT("PAUSED") : Game.Menu == EGullMenu::HouseRules ? TEXT("HOUSE RULES") : TEXT("GULLCRICKET"));
+	for (int32 Index = 0; Index < MenuLines.Num(); ++Index)
+	{
+		const bool bUsed = Game.MenuItems.IsValidIndex(Index);
+		Show(MenuLines[Index], bUsed);
+		if (bUsed)
+		{
+			const bool bChosen = Index == Game.MenuChoice;
+			Say(MenuLines[Index], bChosen ? TEXT(">  ") + Game.MenuItems[Index] + TEXT("  <") : Game.MenuItems[Index]);
+			MenuLines[Index]->SetColorAndOpacity(FSlateColor(bChosen ? FLinearColor::White : Soft * 0.7f));
+		}
+	}
+}
+
 void UScoreboardWidget::Refresh()
 {
 	const ABoxCricketGameState* Game = GetWorld()->GetGameState<ABoxCricketGameState>();
@@ -117,188 +219,185 @@ void UScoreboardWidget::Refresh()
 		return;
 	}
 	const FInningsState& Innings = Game->Innings();
+	ShowMenu(*Game);
+	Show(ScorePanel, Game->IsPlaying() || Game->Phase == EMatchPhase::Finished);
 
-	Side->SetText(Game->Phase == EMatchPhase::ChooseInnings ? LOCTEXT("Title", "GULLCRICKET") : Game->IsPlayerBatting() ? LOCTEXT("YouBat", "YOU ARE BATTING") : LOCTEXT("ComputerBats", "COMPUTER BATTING"));
-	Chase->SetText(FText::FromString(FString::Printf(TEXT("Need %d from %d"), Innings.RunsNeeded(), Innings.BallsLeft(Game->Rules))));
-	Chase->SetVisibility(Innings.Target > 0 && !Innings.IsOver() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-	Score->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Innings.Runs, Innings.Wickets)));
-	Overs->SetText(FText::FromString(FString::Printf(TEXT("Over %s of %d"), *Innings.OversText(Game->Rules), Game->Rules.OversPerInnings)));
+	const FString Who = Game->IsPlayerBatting() ? TEXT("YOU ARE BATTING") : TEXT("YOU ARE BOWLING");
+	Say(Side, Game->Eliminator > 0 ? TEXT("ELIMINATOR  -  ") + Who : Who);
+	Say(Score, FString::Printf(TEXT("%d / %d"), Innings.Runs, Innings.Wickets));
+	Say(Overs, FString::Printf(TEXT("Over %s of %d"), *Innings.OversText(Game->Rules), Game->Rules.OversPerInnings));
+	Say(Chase, FString::Printf(TEXT("%s %d from %d"), Game->IsPlayerBatting() ? TEXT("Need") : TEXT("They need"), Innings.RunsNeeded(), Innings.BallsLeft(Game->Rules)));
+	Show(Chase, Innings.Target > 0 && !Innings.IsOver());
 
 	FString Balls;
 	for (const FDeliveryResult& Result : Innings.ThisOver)
 	{
 		Balls += (Balls.IsEmpty() ? TEXT("") : TEXT("   ")) + Result.ToShortString();
 	}
-	ThisOver->SetText(FText::FromString(Balls.IsEmpty() ? TEXT("New over") : Balls));
+	Say(ThisOver, Balls.IsEmpty() ? FString(TEXT("New over")) : Balls);
 
 	const FBatterFigures& Batter = Innings.Batters[Innings.Striker];
-	BatterLine->SetText(FText::FromString(FString::Printf(TEXT("Batter %d: %d off %d"), Innings.Striker + 1, Batter.Runs, Batter.Balls)));
-	FreeHit->SetVisibility(Innings.bFreeHit && !Innings.IsOver() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	Say(BatterLine, FString::Printf(TEXT("Batter %d: %d off %d"), Innings.Striker + 1, Batter.Runs, Batter.Balls));
+	Show(FreeHit, Innings.bFreeHit && !Innings.IsOver());
 
-	Message->SetText(MessageFor(*Game));
-	Detail->SetText(DetailFor(*Game));
-	Help->SetText(HelpFor(*Game));
+	const bool bClear = Game->Menu == EGullMenu::None;
+	Say(Message, bClear ? MessageFor(*Game) : FString());
+	Say(Detail, bClear ? DetailFor(*Game) : FString());
+	Say(Help, HelpFor(*Game));
 }
 
-FText UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
+FString UScoreboardWidget::MessageFor(const ABoxCricketGameState& Game) const
 {
 	switch (Game.Phase)
 	{
+	case EMatchPhase::Toss:
+		return TEXT("THE TOSS");
 	case EMatchPhase::ChooseInnings:
-		return LOCTEXT("Welcome", "GULLCRICKET");
+		return TEXT("YOU WON THE TOSS");
+	case EMatchPhase::TossLost:
+		return TEXT("YOU LOST THE TOSS");
 	case EMatchPhase::InningsBreak:
-		return LOCTEXT("Break", "INNINGS BREAK");
+		return Game.Eliminator > 0 && !Game.Match.bSecondInnings ? TEXT("SCORES LEVEL!") : TEXT("INNINGS BREAK");
 	case EMatchPhase::Finished:
-		switch (Game.Match.Outcome())
-		{
-		case EMatchOutcome::Tied:
-			return LOCTEXT("Tied", "MATCH TIED");
-		case EMatchOutcome::FirstSideWins:
-			return Game.bPlayerBatsFirst ? LOCTEXT("YouWin", "YOU WIN!") : LOCTEXT("ComputerWins", "COMPUTER WINS");
-		default:
-			return Game.bPlayerBatsFirst ? LOCTEXT("ComputerWins", "COMPUTER WINS") : LOCTEXT("YouWin", "YOU WIN!");
-		}
-	default:
+		return (Game.Match.Outcome() == EMatchOutcome::FirstSideWins) == Game.bPlayerBatsFirst ? TEXT("YOU WIN!") : TEXT("COMPUTER WINS");
+	case EMatchPhase::BallDead:
 		break;
-	}
-	if (Game.Phase != EMatchPhase::BallDead)
-	{
-		return FText::GetEmpty();
+	default:
+		return FString();
 	}
 
 	const FDeliveryResult& Result = Game.LastResult;
 	switch (Result.Dismissal)
 	{
 	case EDismissal::Bowled:
-		return LOCTEXT("Bowled", "BOWLED!");
+		return TEXT("BOWLED!");
 	case EDismissal::Caught:
-		return LOCTEXT("Caught", "CAUGHT!");
+		return TEXT("CAUGHT!");
 	case EDismissal::RunOut:
-		return LOCTEXT("RunOut", "RUN OUT!");
+		return TEXT("RUN OUT!");
 	case EDismissal::Stumped:
-		return LOCTEXT("Stumped", "STUMPED!");
+		return TEXT("STUMPED!");
 	case EDismissal::HitRoof:
-		return LOCTEXT("HitRoof", "OUT! HIT THE ROOF");
+		return TEXT("OUT! HIT THE ROOF");
 	default:
 		break;
 	}
-
 	if (Result.Extra == EExtraType::Wide)
 	{
-		return LOCTEXT("Wide", "WIDE");
+		return TEXT("WIDE");
 	}
 	const FString Prefix = Result.Extra == EExtraType::NoBall ? TEXT("NO-BALL  ") : TEXT("");
 	if (Result.ScoringNet == ENetType::Straight)
 	{
-		return FText::FromString(Prefix + (Result.BatRuns == Game.Rules.StraightNetFullRuns ? TEXT("SIX!") : TEXT("FOUR!")));
+		return Prefix + (Result.BatRuns == Game.Rules.StraightNetFullRuns ? TEXT("SIX!") : TEXT("FOUR!"));
 	}
-	switch (Result.BatRuns)
+	if (Result.BatRuns > 0)
 	{
-	case 0:
-		if (Result.ByeRuns > 0)
-		{
-			return FText::FromString(Prefix + FString::Printf(TEXT("%d BYE%s"), Result.ByeRuns, Result.ByeRuns == 1 ? TEXT("") : TEXT("S")));
-		}
-		return FText::FromString(Prefix.IsEmpty() ? TEXT("NO RUN") : TEXT("NO-BALL"));
-	default:
-		return FText::FromString(Prefix + FString::Printf(TEXT("%d RUN%s"), Result.BatRuns, Result.BatRuns == 1 ? TEXT("") : TEXT("S")));
+		return Prefix + Count(Result.BatRuns, TEXT("RUN")).ToUpper();
 	}
+	if (Result.ByeRuns > 0)
+	{
+		return Prefix + Count(Result.ByeRuns, TEXT("BYE")).ToUpper();
+	}
+	return Prefix.IsEmpty() ? TEXT("NO RUN") : TEXT("NO-BALL");
 }
 
-FText UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
+FString UScoreboardWidget::DetailFor(const ABoxCricketGameState& Game) const
 {
-	if (Game.Phase == EMatchPhase::ChooseInnings)
+	const FMatchState& Match = Game.Match;
+	switch (Game.Phase)
 	{
-		return FText::FromString(FString::Printf(TEXT("%d overs each.  Press 1 to bat first, or 2 to bowl first and chase."), Game.Rules.OversPerInnings));
-	}
-	if (Game.Phase == EMatchPhase::InningsBreak)
-	{
-		const FInningsState& First = Game.Match.First;
-		return FText::FromString(FString::Printf(TEXT("%s made %d for %d. %s %d to win from %d balls."),
-			Game.bPlayerBatsFirst ? TEXT("You") : TEXT("The computer"), First.Runs, First.Wickets,
-			Game.bPlayerBatsFirst ? TEXT("The computer needs") : TEXT("You need"), Game.Match.Second.Target, Game.Match.Second.BallsLeft(Game.Rules)));
-	}
-	if (Game.Phase == EMatchPhase::Finished)
-	{
-		const FInningsState& You = Game.PlayerInnings();
-		const FInningsState& Computer = Game.ComputerInnings();
-		const FInningsState& Second = Game.Match.Second;
-		FString Margin;
-		if (Game.Match.Outcome() == EMatchOutcome::SecondSideWins)
+	case EMatchPhase::Toss:
+		return TEXT("Press 1 for heads, or 2 for tails.");
+	case EMatchPhase::ChooseInnings:
+		return FString::Printf(TEXT("It was %s.  Press 1 to bat first, or 2 to bowl first and chase."), Game.bCoinWasHeads ? TEXT("heads") : TEXT("tails"));
+	case EMatchPhase::TossLost:
+		return FString::Printf(TEXT("It was %s.  The computer will %s first."), Game.bCoinWasHeads ? TEXT("heads") : TEXT("tails"), Game.bPlayerBatsFirst ? TEXT("bowl") : TEXT("bat"));
+	case EMatchPhase::InningsBreak:
+		if (!Match.bSecondInnings)
 		{
-			const int32 Left = Game.Rules.WicketsToEndInnings() - Second.Wickets;
-			Margin = FString::Printf(TEXT("Won by %d wicket%s.  "), Left, Left == 1 ? TEXT("") : TEXT("s"));
+			return FString::Printf(TEXT("One over each to decide it, with two wickets.  %s first."), Game.bPlayerBatsFirst ? TEXT("You bat") : TEXT("You bowl"));
 		}
-		else if (Game.Match.Outcome() == EMatchOutcome::FirstSideWins)
-		{
-			const int32 By = Game.Match.First.Runs - Second.Runs;
-			Margin = FString::Printf(TEXT("Won by %d run%s.  "), By, By == 1 ? TEXT("") : TEXT("s"));
-		}
-		return FText::FromString(Margin + FString::Printf(TEXT("You %d/%d, computer %d/%d."), You.Runs, You.Wickets, Computer.Runs, Computer.Wickets));
-	}
-	if (Game.Phase == EMatchPhase::BallLive)
+		return FString::Printf(TEXT("%s made %d for %d.  %s %d to win from %s."),
+			Game.bPlayerBatsFirst ? TEXT("You") : TEXT("The computer"), Match.First.Runs, Match.First.Wickets,
+			Game.bPlayerBatsFirst ? TEXT("The computer needs") : TEXT("You need"), Match.Second.Target, *Count(Match.Second.BallsLeft(Game.Rules), TEXT("ball")));
+	case EMatchPhase::Finished:
 	{
-		if (Game.RunsThisBall > 0)
-		{
-			return FText::FromString(FString::Printf(TEXT("%d run%s"), Game.RunsThisBall, Game.RunsThisBall == 1 ? TEXT("") : TEXT("s")));
-		}
-		return FText::FromString(FString::Printf(TEXT("%.0f km/h"), Game.BallSpeedKph));
+		const FString Margin = Match.Outcome() == EMatchOutcome::SecondSideWins
+			? Count(Game.Rules.WicketsToEndInnings() - Match.Second.Wickets, TEXT("wicket"))
+			: Count(Match.First.Runs - Match.Second.Runs, TEXT("run"));
+		return FString::Printf(TEXT("Won %sby %s.  You %d/%d, computer %d/%d."), Game.Eliminator > 0 ? TEXT("the eliminator ") : TEXT(""), *Margin,
+			Game.PlayerInnings().Runs, Game.PlayerInnings().Wickets, Game.ComputerInnings().Runs, Game.ComputerInnings().Wickets);
 	}
-	if (Game.Phase != EMatchPhase::BallDead)
-	{
-		return FText::GetEmpty();
+	case EMatchPhase::DeliverySetup:
+		return Game.IsPlayerBatting() ? FString() : FString::Printf(TEXT("%s.  Move the red spot to choose where it lands."), StyleName(Game.Style));
+	case EMatchPhase::RunUp:
+		return Game.IsPlayerBatting() ? FString() : Game.bReleased ? FString(ReleaseName(Game.ReleaseQuality)) : FString(TEXT("Press Space when the bar is full"));
+	case EMatchPhase::BallLive:
+		return Game.RunsThisBall > 0 ? Count(Game.RunsThisBall, TEXT("run")) : FString::Printf(TEXT("%.0f km/h"), Game.BallSpeedKph);
+	case EMatchPhase::BallDead:
+		break;
+	default:
+		return FString();
 	}
+
 	if (Game.bDropped)
 	{
-		return LOCTEXT("Dropped", "Dropped catch!");
+		return TEXT("Dropped catch!");
 	}
 	if (Game.bOverthrown)
 	{
-		return LOCTEXT("Overthrow", "Overthrow!");
-	}
-	if (!Game.bSwung)
-	{
-		return LOCTEXT("NoShot", "No shot played");
+		return TEXT("Overthrow!");
 	}
 	if (!Game.IsPlayerBatting())
 	{
-		return FText::GetEmpty();
+		return Game.bSwung ? FString(ReleaseName(Game.ReleaseQuality)) : FString(TEXT("The batter left it"));
 	}
-
-	const int32 Milliseconds = FMath::RoundToInt(FMath::Abs(Game.TimingError) * 1000.f);
-	const TCHAR* When = Game.TimingError < 0.f ? TEXT("early") : TEXT("late");
+	if (!Game.bSwung)
+	{
+		return TEXT("No shot played");
+	}
+	const FString When = FString::Printf(TEXT("%d ms %s"), FMath::RoundToInt(FMath::Abs(Game.TimingError) * 1000.f), Game.TimingError < 0.f ? TEXT("early") : TEXT("late"));
 	switch (Game.Timing)
 	{
 	case ETimingQuality::Perfect:
-		return LOCTEXT("Perfect", "Perfect timing");
+		return TEXT("Perfect timing");
 	case ETimingQuality::Good:
-		return FText::FromString(FString::Printf(TEXT("Good timing, %d ms %s"), Milliseconds, When));
+		return TEXT("Good timing, ") + When;
 	case ETimingQuality::Edge:
-		return FText::FromString(FString::Printf(TEXT("Edged, %d ms %s"), Milliseconds, When));
+		return TEXT("Edged, ") + When;
 	default:
-		return FText::FromString(FString::Printf(TEXT("Missed, %d ms %s"), Milliseconds, When));
+		return TEXT("Missed, ") + When;
 	}
 }
 
-FText UScoreboardWidget::HelpFor(const ABoxCricketGameState& Game) const
+FString UScoreboardWidget::HelpFor(const ABoxCricketGameState& Game) const
 {
+	if (Game.Menu != EGullMenu::None)
+	{
+		return Game.Menu == EGullMenu::Main ? TEXT("Up and down: Move     Left and right: Change     Enter: Choose") : TEXT("Up and down: Move     Enter: Choose     Esc: Back");
+	}
 	switch (Game.Phase)
 	{
+	case EMatchPhase::Toss:
+		return TEXT("1: Heads     2: Tails     Esc: Menu");
 	case EMatchPhase::ChooseInnings:
-		return LOCTEXT("HelpChoose", "1: Bat first     2: Bowl first");
+		return TEXT("1: Bat first     2: Bowl first     Esc: Menu");
+	case EMatchPhase::TossLost:
 	case EMatchPhase::InningsBreak:
-		return LOCTEXT("HelpBreak", "Enter: Start the next innings");
+		return TEXT("Enter: Continue     Esc: Menu");
 	case EMatchPhase::Finished:
-		return LOCTEXT("HelpFinished", "R: New match");
+		return TEXT("R: New match     Enter: Main menu");
 	default:
-		if (Game.IsPlayerBatting() && Game.bCanRun && Game.Phase == EMatchPhase::BallLive)
-		{
-			return LOCTEXT("HelpRun", "Space: Run, and again for another     Q: Send them back");
-		}
-		return Game.IsPlayerBatting()
-			? LOCTEXT("HelpBat", "Aim: WASD or arrows     Hit: Space     Lofted hit: Shift + Space     New match: R")
-			: LOCTEXT("HelpWatch", "Enter: Skip to the end of this innings     New match: R");
+		break;
 	}
+	if (Game.IsPlayerBatting())
+	{
+		return Game.bCanRun && Game.Phase == EMatchPhase::BallLive
+			? TEXT("Space: Run, and again for another     Q: Send them back     Esc: Menu")
+			: TEXT("Aim: WASD or arrows     Hit: Space     Lofted hit: Shift + Space     Esc: Menu");
+	}
+	return Game.Phase == EMatchPhase::DeliverySetup
+		? TEXT("1: Fast   2: Medium   3: Off spin   4: Leg spin     Aim: WASD or arrows     Run in: Space     Enter: Skip innings")
+		: TEXT("Space: Let go of the ball     Enter: Skip innings     Esc: Menu");
 }
-
-#undef LOCTEXT_NAMESPACE

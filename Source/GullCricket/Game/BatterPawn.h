@@ -5,16 +5,34 @@
 #include "BatterPawn.generated.h"
 
 class UCameraComponent;
+class UCricketerBody;
 class UInputAction;
 class UInputMappingContext;
 class UStaticMeshComponent;
-struct FInputActionValue;
+struct FTeamKit;
 
-DECLARE_DELEGATE_TwoParams(FOnSwing, const FVector2D& /*Aim*/, bool /*bLofted*/);
-DECLARE_DELEGATE_OneParam(FOnChoice, bool /*bBatFirst*/);
-DECLARE_DELEGATE(FOnMatchCommand);
+/** Everything a player can press. What each one does depends on what is happening in the match. */
+enum class EGullCommand : uint8
+{
+	Hit,
+	HitLofted,
+	SendBack,
+	Accept,
+	NewMatch,
+	Pause,
+	One,
+	Two,
+	Three,
+	Four,
+	Up,
+	Down,
+	Left,
+	Right
+};
 
-/** The player: the camera behind the stumps, a placeholder batter, and the controls. */
+DECLARE_DELEGATE_OneParam(FOnGullCommand, EGullCommand);
+
+/** The player: the camera, the controls, and the batter on strike. */
 UCLASS()
 class GULLCRICKET_API ABatterPawn : public APawn
 {
@@ -23,7 +41,6 @@ class GULLCRICKET_API ABatterPawn : public APawn
 public:
 	ABatterPawn();
 
-	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
@@ -36,44 +53,29 @@ public:
 	/** Moves the batter along the pitch while they run. The camera stays where it is. */
 	void RunTo(float X, bool bRunning);
 
-	void SetShirt(const FLinearColor& Color);
+	void Wear(const FTeamKit& Kit);
 	void ShowAim(bool bShow);
 
-	FVector2D GetAim() const { return Aim; }
+	/** Behind the batter for batting, or behind the bowler for bowling. */
+	void LookFromBowlersEnd(bool bBowlersEnd);
 
-	FOnSwing OnSwing;
-	FOnChoice OnChoice;
-	FOnMatchCommand OnSkip;
-	FOnMatchCommand OnRestart;
-	FOnMatchCommand OnSendBack;
+	/** What the aim keys point at now. X is right and Y is up. */
+	FVector2D ReadAim() const;
+
+	FOnGullCommand OnCommand;
 
 private:
 	void CreateControls();
-	void HandleAim(const FInputActionValue& Value);
-	void HandleAimReleased();
-	void HandlePlay();
-	void HandlePlayLofted();
-	void HandleLoftHeld(const FInputActionValue& Value);
-	void HandleRestart();
-	void HandleBatFirst();
-	void HandleBowlFirst();
-	void HandleSkip();
-	void HandleSendBack();
-
-	/** Reads the aim and loft keys now, so they count even when pressed in the same frame as the hit key. */
-	void ReadHeldControls();
+	void HandleCommand(EGullCommand Command);
 
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
 	TObjectPtr<UCameraComponent> Camera;
 
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
-	TArray<TObjectPtr<UStaticMeshComponent>> Body;
-
-	UPROPERTY(VisibleAnywhere, Category = "Batter")
-	TObjectPtr<USceneComponent> Hands;
-
-	UPROPERTY(VisibleAnywhere, Category = "Batter")
 	TObjectPtr<USceneComponent> BodyRoot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<UCricketerBody> Body;
 
 	/** Points along the turf to show where the shot is aimed. */
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
@@ -89,33 +91,18 @@ private:
 	TObjectPtr<UInputAction> AimAction;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> PlayAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> PlayLoftedAction;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> LoftAction;
 
+	/** One for each EGullCommand, in order. */
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> RestartAction;
+	TArray<TObjectPtr<UInputAction>> CommandActions;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> BatFirstAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> BowlFirstAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> SkipAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> SendBackAction;
-
-	FVector2D Aim = FVector2D::ZeroVector;
-	bool bLoftHeld = false;
 	float SwingTime = -1.f;
 	float SwingLead = 0.12f;
 	float SwingYaw = 0.f;
+	float Running = 0.f;
 	bool bSwingLofted = false;
+	bool bRunningNow = false;
+	float LastX = 0.f;
+	float RunFacing = 0.f;
 };

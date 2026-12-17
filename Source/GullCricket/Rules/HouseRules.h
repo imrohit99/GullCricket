@@ -57,6 +57,16 @@ struct GULLCRICKET_API FHouseRules
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dismissals")
 	bool bOneBounceCatchIsOut = false;
 
+	/** The rules for one over a side after a tie. Two wickets end it. */
+	FHouseRules ForEliminator() const
+	{
+		FHouseRules Rules = *this;
+		Rules.OversPerInnings = 1;
+		Rules.PlayersPerSide = 3;
+		Rules.bLastBatterStands = false;
+		return Rules;
+	}
+
 	/** Corrects combinations that could not be played, such as more overs than the bowlers are allowed to bowl. */
 	void MakePlayable()
 	{

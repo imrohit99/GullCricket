@@ -1,15 +1,18 @@
 #include "Game/FielderCharacter.h"
-#include "Components/StaticMeshComponent.h"
-#include "Game/ShapeBuilder.h"
+#include "Game/CricketerBody.h"
 
 namespace
 {
-	using GullShapes::EShape;
-
 	/** A little faster than anyone runs in the simulation, so the body keeps up with it. */
 	constexpr float BodySpeed = 950.f;
-	constexpr float HipHeight = 88.f;
-	constexpr float CrouchDrop = 58.f;
+	constexpr float ThrowSeconds = 0.4f;
+
+	/** Bodies are built before roles are known, so looks are handed out in turn. */
+	int32 NextLook()
+	{
+		static int32 Count = 0;
+		return Count++ % 5;
+	}
 }
 
 AFielderCharacter::AFielderCharacter()
@@ -17,42 +20,15 @@ AFielderCharacter::AFielderCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
-
-	Upper = CreateDefaultSubobject<USceneComponent>(TEXT("Upper"));
-	Upper->SetupAttachment(Root);
-	Upper->SetRelativeLocation(FVector(0.f, 0.f, HipHeight));
-	Body.Add(GullShapes::Add(this, Upper, TEXT("Torso"), EShape::Cylinder, FVector(32.f, 44.f, 60.f), FVector(0.f, 0.f, 28.f)));
-	Body.Add(GullShapes::Add(this, Upper, TEXT("Head"), EShape::Sphere, FVector(25.f), FVector(0.f, 0.f, 76.f)));
-	for (const float Side : { -1.f, 1.f })
-	{
-		Body.Add(GullShapes::Add(this, Upper, Side < 0.f ? TEXT("ArmLeft") : TEXT("ArmRight"), EShape::Cylinder, FVector(10.f, 10.f, 52.f), FVector(24.f, Side * 20.f, 32.f), FRotator(-70.f, Side * -12.f, 0.f)));
-	}
-	Bat = GullShapes::Add(this, Upper, TEXT("Bat"), EShape::Cube, FVector(5.f, 11.f, 80.f), FVector(48.f, 20.f, -20.f), FRotator(15.f, 0.f, 0.f));
-	Bat->SetVisibility(false);
-	for (const float Side : { -1.f, 1.f })
-	{
-		USceneComponent* Hip = CreateDefaultSubobject<USceneComponent>(Side < 0.f ? TEXT("HipLeft") : TEXT("HipRight"));
-		Hip->SetupAttachment(Root);
-		Hip->SetRelativeLocation(FVector(0.f, Side * 12.f, HipHeight));
-		Hips.Add(Hip);
-		Body.Add(GullShapes::Add(this, Hip, Side < 0.f ? TEXT("LegLeft") : TEXT("LegRight"), EShape::Cylinder, FVector(16.f, 16.f, HipHeight - 2.f), FVector(0.f, 0.f, -HipHeight * 0.5f)));
-	}
+	Body = CreateDefaultSubobject<UCricketerBody>(TEXT("Body"));
+	Body->SetupAttachment(Root);
+	bIsBatter = GetClass()->GetFName() == TEXT("PartnerCharacter");
+	Body->BuildParts(this, bIsBatter, bIsBatter ? 3 : NextLook());
 }
 
-void AFielderCharacter::BeginPlay()
+void AFielderCharacter::Wear(const FTeamKit& Kit)
 {
-	Super::BeginPlay();
-	const FLinearColor Skin(0.32f, 0.17f, 0.09f);
-	const FLinearColor Trousers(0.06f, 0.06f, 0.09f);
-	for (int32 Index = 1; Index < Body.Num(); ++Index)
-	{
-		GullShapes::Paint(Body[Index], Index < 4 ? Skin : Trousers);
-	}
-}
-
-void AFielderCharacter::SetShirt(const FLinearColor& Color)
-{
-	GullShapes::Paint(Body[0], Color);
+	Body->Wear(Kit);
 }
 
 void AFielderCharacter::PlaceAt(const FVector& Spot)
@@ -61,21 +37,16 @@ void AFielderCharacter::PlaceAt(const FVector& Spot)
 	SetActorLocation(Target);
 }
 
-void AFielderCharacter::GiveBat()
-{
-	GullShapes::Paint(Bat, FLinearColor(0.75f, 0.55f, 0.3f));
-	Bat->SetVisibility(true);
-}
-
 void AFielderCharacter::TakeRole(EFieldRole InRole)
 {
 	Role = InRole;
 	PlaceAt(FFieldingTeam::HomeOf(Role));
+	SetActorRotation(FRotator(0.f, Role == EFieldRole::Keeper ? 0.f : 180.f, 0.f));
 }
 
 bool AFielderCharacter::IsCrouching() const
 {
-	return Role == EFieldRole::Keeper && GetActorLocation().X < 100.f;
+	return !bIsBatter && Role == EFieldRole::Keeper && GetActorLocation().X < 100.f;
 }
 
 void AFielderCharacter::GoTo(const FVector& Spot, const FVector& BallPosition)
@@ -84,9 +55,18 @@ void AFielderCharacter::GoTo(const FVector& Spot, const FVector& BallPosition)
 	Watching = BallPosition;
 }
 
+void AFielderCharacter::SetHolding(bool bHas)
+{
+	if (bHolding && !bHas)
+	{
+		ThrowTime = 0.f;
+	}
+	bHolding = bHas;
+}
+
 FVector AFielderCharacter::GetHandLocation() const
 {
-	return Upper->GetComponentTransform().TransformPosition(FVector(50.f, 0.f, 24.f));
+	return Body->RightHandLocation();
 }
 
 void AFielderCharacter::Tick(float DeltaSeconds)
@@ -103,22 +83,47 @@ void AFielderCharacter::Tick(float DeltaSeconds)
 		const FRotator Facing(0.f, Look.Rotation().Yaw, 0.f);
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Facing, DeltaSeconds, 12.f));
 	}
+	Running = FMath::FInterpTo(Running, bRunning ? 1.f : 0.f, DeltaSeconds, 14.f);
 
-	StrideTime = bRunning ? StrideTime + DeltaSeconds : 0.f;
-	const float Stride = FMath::Sin(StrideTime * 15.f) * 40.f;
-	Hips[0]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
-	Hips[1]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
+	// Low in front of the camera for the keeper, and a ready crouch for everyone else.
+	const float WantedCrouch = bIsBatter ? 4.f : IsCrouching() ? 48.f : bRunning ? 0.f : bHolding ? 6.f : 20.f;
+	Crouch = FMath::FInterpTo(Crouch, WantedCrouch, DeltaSeconds, 9.f);
 
-	// The keeper stays low near the stumps, where standing up would block the camera. Everyone leans forward a little, ready to move.
-	const bool bCrouch = IsCrouching();
-	const float Drop = bCrouch ? CrouchDrop : 0.f;
-	Upper->SetRelativeLocation(FVector(0.f, 0.f, HipHeight - Drop));
-	Upper->SetRelativeRotation(FRotator(bCrouch ? -25.f : -12.f, 0.f, 0.f));
-	for (USceneComponent* Hip : Hips)
+	FCricketerPose& Pose = Body->Pose();
+	Pose = FCricketerPose();
+	Pose.Run = IsCrouching() ? Running * 0.35f : Running;
+	Pose.Crouch = Crouch;
+	Pose.Stance = FMath::Min(Crouch * 0.6f, 20.f) * (1.f - Running);
+	Pose.Lean = Crouch * 0.75f;
+
+	if (bIsBatter)
 	{
-		FVector Place = Hip->GetRelativeLocation();
-		Place.Z = HipHeight - Drop;
-		Hip->SetRelativeLocation(Place);
-		Hip->SetRelativeScale3D(FVector(1.f, 1.f, (HipHeight - Drop) / HipHeight));
+		// The bat hangs from the right hand and swings forward a little on the run.
+		const FVector Hand = GetActorTransform().TransformPosition(FVector(22.f, 30.f, 86.f));
+		const FRotator Hang(Running * 55.f - 12.f, GetActorRotation().Yaw, 0.f);
+		Body->HoldBat(FTransform(Hang, Hand), false);
 	}
+	else if (ThrowTime >= 0.f)
+	{
+		ThrowTime += DeltaSeconds;
+		const float Alpha = FMath::Min(ThrowTime / ThrowSeconds, 1.f);
+		Pose.ArmStraight = FMath::Clamp(3.f - Alpha * 3.f, 0.f, 1.f);
+		Pose.ArmAngle = FMath::Lerp(200.f, 40.f, FMath::Min(Alpha * 1.6f, 1.f));
+		Pose.Lean = 25.f * FMath::Sin(Alpha * PI);
+		ThrowTime = Alpha < 1.f ? ThrowTime : -1.f;
+	}
+	else if (bHolding)
+	{
+		Pose.RightHand = FVector(-26.f, 18.f, 128.f);
+		Pose.RightReach = 1.f;
+	}
+	else if (!bRunning)
+	{
+		// Hands together in front, following how far the body has dropped.
+		const float Height = FMath::Max(40.f, 104.f - Crouch * 1.15f);
+		Pose.RightHand = FVector(-9.f, 46.f, Height);
+		Pose.LeftHand = FVector(9.f, 46.f, Height);
+		Pose.RightReach = Pose.LeftReach = 1.f - Running;
+	}
+	Body->ApplyPose();
 }

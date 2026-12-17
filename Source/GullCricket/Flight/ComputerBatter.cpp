@@ -6,7 +6,7 @@ void FComputerBatter::Face(const FComputerBattingTuning& Tuning, const FDelivery
 	*this = FComputerBatter();
 
 	// Two random numbers added together make small errors common and big ones rare.
-	Error = (Random.FRandRange(-1.f, 1.f) + Random.FRandRange(-1.f, 1.f)) * Tuning.TimingSpread * 1.22f;
+	Error = (Random.FRandRange(-1.f, 1.f) + Random.FRandRange(-1.f, 1.f)) * Tuning.TimingSpread * 1.22f * (1.f + Plan.Difficulty);
 	bLofted = Random.FRand() < Tuning.LoftChance + Tuning.ExtraLoftUnderPressure * Pressure;
 
 	Caution = Tuning.RunCaution * (1.f - Pressure) + Random.FRandRange(-Tuning.RunMisjudgement, Tuning.RunMisjudgement);

@@ -1,0 +1,80 @@
+#pragma once
+
+#include "Components/SkeletalMeshComponent.h"
+#include "CoreMinimal.h"
+#include "Game/CricketerAnim.h"
+#include "CricketerBody.generated.h"
+
+class UStaticMeshComponent;
+
+USTRUCT(BlueprintType)
+struct GULLCRICKET_API FTeamKit
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kit")
+	FLinearColor Shirt = FLinearColor(0.02f, 0.13f, 0.6f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kit")
+	FLinearColor Trim = FLinearColor(1.f, 0.6f, 0.03f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kit")
+	FLinearColor Trousers = FLinearColor(0.015f, 0.04f, 0.18f);
+
+	static FTeamKit Player();
+	static FTeamKit Computer();
+};
+
+/** An Unreal mannequin dressed as a cricketer, with a cap or helmet and, for batters, a bat. */
+UCLASS()
+class GULLCRICKET_API UCricketerBody : public USkeletalMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCricketerBody();
+
+	/** Call from the owner's constructor. Batters get a helmet, pads, gloves and a bat. */
+	void BuildParts(AActor* Owner, bool bInBatter, int32 InLook);
+
+	virtual void BeginPlay() override;
+
+	void Wear(const FTeamKit& Kit);
+
+	/** Sets the pose for this frame. */
+	FCricketerPose& Pose() { return Wanted; }
+	void ApplyPose();
+
+	/** Puts the bat here, with both hands on it or only the right. The blade hangs down from the hands and faces +X. */
+	void HoldBat(const FTransform& World, bool bBothHands);
+
+	FVector ToBody(const FVector& World) const { return GetComponentTransform().InverseTransformPosition(World); }
+	FVector RightHandLocation() const;
+	float HeadHeight() const;
+
+private:
+	void PlaceOnHead(UStaticMeshComponent* Hat);
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Hat;
+
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Bat;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Blade;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Grip;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> Idle;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> Jog;
+
+	FCricketerPose Wanted;
+	bool bBatter = false;
+	/** Picks the build, skin and hair, so players do not all look the same. */
+	int32 Look = 0;
+};

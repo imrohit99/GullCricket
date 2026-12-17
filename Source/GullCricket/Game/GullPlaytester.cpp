@@ -3,6 +3,7 @@
 #include "Flight/BoxGeometry.h"
 #include "Game/BatterPawn.h"
 #include "Game/BowlerCharacter.h"
+#include "Misc/Crc.h"
 #include "Game/BoxArena.h"
 #include "Game/BoxCricketGameMode.h"
 #include "Game/CricketBall.h"
@@ -20,6 +21,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogPlaytest, Log, All);
 AGullPlaytester::AGullPlaytester()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
 }
 
 void AGullPlaytester::StartIfAsked(ABoxCricketGameMode& GameMode)
@@ -41,7 +43,7 @@ void AGullPlaytester::StartIfAsked(ABoxCricketGameMode& GameMode)
 	Tester->Random.Initialize(Seed);
 	GameMode.Random.Initialize(Seed * 7919);
 	// Long enough for every ball of both innings, then some.
-	Tester->ClockLimit = Tester->MatchesWanted * 1500.f;
+	Tester->ClockLimit = Tester->MatchesWanted * 4000.f;
 	if (!Tester->SetStyle(Name))
 	{
 		UE_LOG(LogPlaytest, Error, TEXT("PLAYTEST unknown style %s"), *Name);
@@ -66,6 +68,9 @@ bool AGullPlaytester::SetStyle(const FString& Name)
 	else if (Name == TEXT("Skipper")) { Style.Skip = ESkip::AnyTime; }
 	else if (Name == TEXT("Restarter")) { Style.RestartsPerSecond = 0.02f; Style.Skip = ESkip::AnyTime; }
 	else if (Name == TEXT("Chaos")) { Style.RandomKeysPerSecond = 25.f; Style.Error = 0.15f; Style.Skip = ESkip::AnyTime; }
+	else if (Name == TEXT("MenuFiddler")) { Style.bFiddlesWithRules = true; Style.Skip = ESkip::AnyTime; }
+	else if (Name == TEXT("Pauser")) { Style.PausesPerSecond = 0.4f; }
+	else if (Name == TEXT("WildBowler")) { Style.BowlingError = 0.5f; Style.Choice = 2; }
 	else { return false; }
 	return true;
 }
@@ -156,10 +161,11 @@ void AGullPlaytester::Drive(float DeltaSeconds)
 	if (Style.RandomKeysPerSecond > 0.f && Random.FRand() < Style.RandomKeysPerSecond * DeltaSeconds)
 	{
 		const FKey Keys[] = { EKeys::SpaceBar, EKeys::LeftShift, EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right,
-			EKeys::Q, EKeys::Enter, EKeys::One, EKeys::Two, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::R };
+			EKeys::Q, EKeys::Enter, EKeys::One, EKeys::Two, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::Three, EKeys::Four, EKeys::Escape, EKeys::P, EKeys::R };
 		const FKey Key = Keys[Random.RandRange(0, UE_ARRAY_COUNT(Keys) - 1)];
-		// R ends the match, so press it only now and then or no match would finish.
-		if (Key != EKeys::R || Random.FRand() < 0.01f)
+		// R and the pause menu can end the match, so press them only now and then or no match would finish.
+		const bool bRare = Key == EKeys::R || Key == EKeys::Escape || Key == EKeys::P;
+		if (!bRare || Random.FRand() < 0.01f)
 		{
 			bRestarted |= Key == EKeys::R;
 			bSkipped |= Key == EKeys::Enter;
@@ -167,14 +173,40 @@ void AGullPlaytester::Drive(float DeltaSeconds)
 		}
 	}
 
+	if (State.Menu != EGullMenu::None)
+	{
+		DriveMenu();
+		return;
+	}
+	if (Style.PausesPerSecond > 0.f && Random.FRand() < Style.PausesPerSecond * DeltaSeconds)
+	{
+		Seen.FindOrAdd(FString::Printf(TEXT("pause in %s"), *UEnum::GetDisplayValueAsText(State.Phase).ToString()))++;
+		Tap(EKeys::Escape);
+		return;
+	}
+
 	switch (State.Phase)
 	{
+	case EMatchPhase::MainMenu:
+		break;
+
+	case EMatchPhase::Toss:
+		if (PhaseSeconds > 0.4f)
+		{
+			Tap(Random.FRand() < 0.5f ? EKeys::One : EKeys::Two);
+		}
+		break;
+
 	case EMatchPhase::ChooseInnings:
 		if (PhaseSeconds > 0.4f)
 		{
 			const int32 Choice = Style.Choice != 0 ? Style.Choice : Random.RandRange(1, 2);
 			Tap(Choice == 1 ? EKeys::One : EKeys::Two);
 		}
+		break;
+
+	case EMatchPhase::TossLost:
+		Seen.FindOrAdd(TEXT("toss lost")) += PhaseSeconds == 0.f ? 1 : 0;
 		break;
 
 	case EMatchPhase::InningsBreak:
@@ -194,30 +226,130 @@ void AGullPlaytester::Drive(float DeltaSeconds)
 		break;
 
 	default:
-		if (!State.IsPlayerBatting())
+		if (State.IsPlayerBatting())
 		{
-			const bool bNow = Style.Skip == ESkip::Immediately || (Style.Skip == ESkip::AnyTime && Random.FRand() < 0.06f * DeltaSeconds);
-			if (bNow)
-			{
-				Seen.FindOrAdd(FString::Printf(TEXT("skip in %s"), *UEnum::GetDisplayValueAsText(State.Phase).ToString()))++;
-				bSkipped = true;
-				if (Down.Contains(EKeys::Enter))
-				{
-					Release(EKeys::Enter);
-				}
-				Tap(EKeys::Enter);
-				SkipFrames = Taps.Contains(EKeys::Enter) ? 2 : 0;
-			}
-			// Batting keys must do nothing while the computer bats.
-			if (Random.FRand() < DeltaSeconds)
-			{
-				Tap(EKeys::SpaceBar);
-				Tap(EKeys::Q);
-			}
+			DriveBall();
 			break;
 		}
-		DriveBall();
+		if (Style.Skip == ESkip::Immediately || (Style.Skip == ESkip::AnyTime && Random.FRand() < 0.06f * DeltaSeconds))
+		{
+			Seen.FindOrAdd(FString::Printf(TEXT("skip in %s"), *UEnum::GetDisplayValueAsText(State.Phase).ToString()))++;
+			bSkipped = true;
+			if (Down.Contains(EKeys::Enter))
+			{
+				Release(EKeys::Enter);
+			}
+			Tap(EKeys::Enter);
+			SkipFrames = Taps.Contains(EKeys::Enter) ? 2 : 0;
+			break;
+		}
+		DriveBowling();
 		break;
+	}
+}
+
+void AGullPlaytester::DriveMenu()
+{
+	const ABoxCricketGameState& State = Game->State();
+	// One key every few frames, so each one is a separate press.
+	if (Frames % 4 != 0)
+	{
+		return;
+	}
+	auto GoTo = [&](int32 Item)
+	{
+		Tap(State.MenuChoice == Item ? EKeys::Enter : State.MenuChoice > Item ? EKeys::Up : EKeys::Down);
+	};
+	const bool bFiddle = (Style.bFiddlesWithRules || Style.PausesPerSecond > 0.f || Style.RandomKeysPerSecond > 0.f) && Random.FRand() < 0.9f;
+
+	switch (State.Menu)
+	{
+	case EGullMenu::Main:
+		if (bFiddle && Style.bFiddlesWithRules)
+		{
+			const FKey Keys[] = { EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::Enter, EKeys::SpaceBar };
+			Tap(Keys[Random.RandRange(0, UE_ARRAY_COUNT(Keys) - 1)]);
+			break;
+		}
+		GoTo(0);
+		break;
+
+	case EGullMenu::HouseRules:
+		if (bFiddle)
+		{
+			Seen.FindOrAdd(TEXT("house rules changed")) += 1;
+			Tap(Random.FRand() < 0.5f ? EKeys::Down : EKeys::Right);
+			break;
+		}
+		Tap(EKeys::Escape);
+		break;
+
+	default:
+		// Look around the pause menu, then go back to the game.
+		if (bFiddle && Random.FRand() < 0.6f)
+		{
+			Tap(Random.FRand() < 0.5f ? EKeys::Down : EKeys::Up);
+			break;
+		}
+		Random.FRand() < 0.5f ? Tap(EKeys::Escape) : GoTo(0);
+		break;
+	}
+}
+
+void AGullPlaytester::DriveBowling()
+{
+	const ABoxCricketGameState& State = Game->State();
+	if (Style.Bat == EBat::Mash)
+	{
+		if (Frames % 3 == 0)
+		{
+			Tap(EKeys::SpaceBar);
+		}
+		return;
+	}
+	if (Style.Bat == EBat::Hold)
+	{
+		// Holding one key forever would never start the next ball, so let go in between.
+		State.Phase == EMatchPhase::BallDead ? Release(EKeys::SpaceBar) : Press(EKeys::SpaceBar);
+		return;
+	}
+
+	if (State.Phase == EMatchPhase::DeliverySetup)
+	{
+		if (!bPlannedBall && Style.RandomKeysPerSecond <= 0.f)
+		{
+			bPlannedBall = true;
+			Error = Random.FRandRange(-1.f, 1.f) * Style.BowlingError;
+			const FKey Styles[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+			Tap(Styles[Random.RandRange(0, 3)]);
+			for (const FKey& Key : { EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::LeftShift })
+			{
+				Release(Key);
+			}
+			if (Random.FRand() < 0.8f)
+			{
+				Press(Random.FRand() < 0.5f ? EKeys::W : EKeys::S);
+				Press(Random.FRand() < 0.5f ? EKeys::A : EKeys::D);
+			}
+		}
+		if (PhaseSeconds > 0.45f)
+		{
+			Tap(EKeys::SpaceBar);
+		}
+		return;
+	}
+	if (bPlannedBall)
+	{
+		bPlannedBall = false;
+		for (const FKey& Key : { EKeys::W, EKeys::A, EKeys::S, EKeys::D })
+		{
+			Release(Key);
+		}
+	}
+	// The bar takes about 1.4 seconds to fill.
+	if (State.Phase == EMatchPhase::RunUp && !State.bReleased && State.ReleaseBar >= 1.f + Error / 1.38f)
+	{
+		Tap(EKeys::SpaceBar);
 	}
 }
 
@@ -326,13 +458,15 @@ void AGullPlaytester::Check(float DeltaSeconds)
 {
 	const ABoxCricketGameState& State = Game->State();
 	const bool bNewPhase = State.Phase != LastPhase;
-	PhaseSeconds = bNewPhase ? 0.f : PhaseSeconds + DeltaSeconds;
+	// Time stands still while a menu is open.
+	PhaseSeconds = bNewPhase ? 0.f : State.Menu != EGullMenu::None ? PhaseSeconds : PhaseSeconds + DeltaSeconds;
 
 	// Nothing may hang.
 	float Longest = 0.f;
 	switch (State.Phase)
 	{
-	case EMatchPhase::DeliverySetup: Longest = 1.5f; break;
+	// The bowler waits for the player, who may take a moment.
+	case EMatchPhase::DeliverySetup: Longest = State.IsPlayerBatting() ? 1.5f : 6.f; break;
 	case EMatchPhase::RunUp: Longest = 2.f; break;
 	case EMatchPhase::BallLive: Longest = 15.f; break;
 	case EMatchPhase::BallDead: Longest = 2.2f; break;
@@ -341,7 +475,9 @@ void AGullPlaytester::Check(float DeltaSeconds)
 	}
 	Expect(PhaseSeconds < Longest + 0.2f, FString::Printf(TEXT("stuck in %s"), *UEnum::GetDisplayValueAsText(State.Phase).ToString()));
 
-	const bool bFresh = State.Phase == EMatchPhase::ChooseInnings || bRestarted;
+	const bool bBefore = State.Phase < EMatchPhase::DeliverySetup;
+	const bool bFresh = bBefore || bRestarted || State.Eliminator != LastEliminator;
+	LastEliminator = State.Eliminator;
 	CheckInnings(State.Match.First, TEXT("first innings"));
 	if (State.Match.bSecondInnings)
 	{
@@ -350,11 +486,11 @@ void AGullPlaytester::Check(float DeltaSeconds)
 		Expect(State.Match.First.IsOver(), TEXT("the second innings began before the first ended"));
 	}
 
-	if (State.Phase == EMatchPhase::ChooseInnings)
+	if (bBefore)
 	{
 		Expect(State.Match.First.LegalBalls == 0 && State.Match.First.Runs == 0 && !State.Match.bSecondInnings, TEXT("a new match did not start from nothing"));
 	}
-	else if (!bFresh && LastPhase != EMatchPhase::ChooseInnings)
+	else if (!bFresh && LastPhase >= EMatchPhase::DeliverySetup)
 	{
 		if (State.Match.bSecondInnings && LastMatch.bSecondInnings)
 		{
@@ -369,7 +505,7 @@ void AGullPlaytester::Check(float DeltaSeconds)
 	if (bExpectSkip)
 	{
 		bExpectSkip = false;
-		Expect(State.IsPlayerBatting() || State.Phase == EMatchPhase::Finished || State.Phase == EMatchPhase::InningsBreak || State.Phase == EMatchPhase::ChooseInnings, TEXT("Enter did not skip the computer's innings"));
+		Expect(State.IsPlayerBatting() || State.Phase == EMatchPhase::Finished || State.Phase == EMatchPhase::InningsBreak || bBefore || State.Menu != EGullMenu::None, TEXT("Enter did not skip the computer's innings"));
 	}
 	if (bNewPhase && State.Phase == EMatchPhase::Finished)
 	{
@@ -463,6 +599,12 @@ void AGullPlaytester::CheckBallScored(const FInningsState& Before, const FInning
 	{
 		Expect(!Game->Sim.GetRunners().IsRunning() && Game->Sim.GetRunsCompleted() == 0, TEXT("a double tap started a run"));
 	}
+	if (!Game->State().IsPlayerBatting())
+	{
+		Seen.FindOrAdd(TEXT("bowled ") + UEnum::GetDisplayValueAsText(Game->State().Style).ToString())++;
+		Seen.FindOrAdd(TEXT("release ") + UEnum::GetDisplayValueAsText(Game->State().ReleaseQuality).ToString())++;
+		Expect((Game->State().ReleaseQuality == EReleaseQuality::Overstepped) == (Result.Extra == EExtraType::NoBall), TEXT("overstepping and no-balls do not match"));
+	}
 	if (Before.IsLastBatterAlone())
 	{
 		Seen.FindOrAdd(TEXT("ball faced by the last batter alone"))++;
@@ -486,7 +628,7 @@ void AGullPlaytester::CheckBallScored(const FInningsState& Before, const FInning
 void AGullPlaytester::CheckScreen()
 {
 	const ABoxCricketGameState& State = Game->State();
-	if (!Game->Scoreboard || State.Phase == EMatchPhase::ChooseInnings)
+	if (!Game->Scoreboard || State.Phase < EMatchPhase::DeliverySetup)
 	{
 		return;
 	}
@@ -526,6 +668,7 @@ void AGullPlaytester::CheckPlaces()
 	}
 	if (State.Phase == EMatchPhase::RunUp && PhaseSeconds > 0.5f)
 	{
+		Expect(State.ReleaseBar < 0.f || !State.IsPlayerBatting(), TEXT("the release bar shows while batting"));
 		Expect(Game->Batter->IsAtHome(), TEXT("the batter is not back in place for the next ball"));
 		Expect(FMath::Abs(Game->Partner->GetActorLocation().X - FRunningPair::CreaseAt(EPitchEnd::Bowler)) < 30.f, TEXT("the partner is not back in place for the next ball"));
 		Expect(Game->Partner->IsHidden() == State.Innings().IsLastBatterAlone(), TEXT("the partner shows at the wrong time"));
@@ -540,6 +683,9 @@ void AGullPlaytester::NoteFinish()
 	++Matches;
 	const EMatchOutcome Outcome = Match.Outcome();
 	Expect(Outcome != EMatchOutcome::InProgress, TEXT("the match finished with no result"));
+	Expect(Outcome != EMatchOutcome::Tied, TEXT("the match finished level, with no eliminator"));
+	Seen.FindOrAdd(TEXT("eliminator")) += State.Eliminator > 0 ? 1 : 0;
+	Seen.FindOrAdd(TEXT("second eliminator")) += State.Eliminator > 1 ? 1 : 0;
 	Expect((Match.Second.Runs > Match.First.Runs) == (Outcome == EMatchOutcome::SecondSideWins), TEXT("the wrong side won"));
 	Expect((Match.Second.Runs == Match.First.Runs) == (Outcome == EMatchOutcome::Tied), TEXT("level scores were not a tie"));
 

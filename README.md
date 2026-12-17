@@ -12,6 +12,8 @@ Double-click `Play.command`, or run it from the project folder:
 
 You can also open `GullCricket.uproject` in Unreal Editor and press Play.
 
+### Batting
+
 | Control | Keyboard and mouse | Controller |
 |---|---|---|
 | Aim | WASD or arrow keys | Left stick |
@@ -19,17 +21,39 @@ You can also open `GullCricket.uproject` in Unreal Editor and press Play.
 | Lofted hit | Shift + Space, or right click | B |
 | Run, and again for another | Space or left click, after hitting | A |
 | Send the batters back | Q | X |
-| Bat first, or bowl first | 1, or 2 | D-pad left, or right |
-| Skip the computer's innings, or start the next one | Enter | Menu |
+
+The red spot shows where the ball will pitch. Press hit just before the ball reaches you.
+
+### Bowling
+
+| Control | Keyboard and mouse | Controller |
+|---|---|---|
+| Fast, medium, off spin, leg spin | 1, 2, 3, 4 | Bumpers and triggers |
+| Move the red spot | WASD or arrow keys | Left stick |
+| Start the run-up | Space | A |
+| Let go of the ball | Space, when the bar is full | A |
+| Skip the rest of the innings | Enter | View |
+
+Let go on time and the ball lands on the spot. Early or late is less accurate, and far too late is a no-ball.
+
+### Menus
+
+| Control | Keyboard | Controller |
+|---|---|---|
+| Pause, or go back | Esc or P | Menu |
+| Move and change | Arrow keys | D-pad |
+| Choose | Enter or Space | A |
 | New match | R | Y |
 
-A match is six overs each, against the computer. The red spot shows where the ball will pitch. Press hit just before the ball reaches you.
-
-For a shorter match, open the console with the ` key, enter `gull.Overs 2`, and start a new match.
+The main menu sets the overs, the house rules and the sound, and the game remembers them.
 
 ## Test
 
 `Scripts/playtest.sh` plays full matches by itself and looks for bugs. The latest results are in [docs/PLAYTEST.md](docs/PLAYTEST.md).
+
+## Assets
+
+Where the models, textures and sounds came from is in [docs/ASSETS.md](docs/ASSETS.md). Keep this repo private, because it holds Unreal Engine content.
 
 ## Requirements
 

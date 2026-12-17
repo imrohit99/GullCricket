@@ -173,6 +173,8 @@ bool FPlayableRulesTest::RunTest(const FString&)
 	Rules.BallsPerOver = 0;
 	Rules.PlayersPerSide = 0;
 	Rules.MakePlayable();
+	const FHouseRules Eliminator = FHouseRules().ForEliminator();
+	TestTrue(TEXT("An eliminator is one over and two wickets"), Eliminator.OversPerInnings == 1 && Eliminator.WicketsToEndInnings() == 2);
 	TestTrue(TEXT("Zeroes are corrected"), Rules.OversPerInnings == 1 && Rules.BallsPerOver == 1 && Rules.PlayersPerSide == 2);
 	return true;
 }

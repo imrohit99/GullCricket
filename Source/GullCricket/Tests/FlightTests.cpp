@@ -134,6 +134,35 @@ bool FBowlingTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerBowlingTest, "GullCricket.Flight.PlayerBowling", TestFlags)
+bool FPlayerBowlingTest::RunTest(const FString&)
+{
+	const FBowlingTuning Tuning;
+	FRandomStream Random(3);
+	TestTrue(TEXT("On time is perfect"), FDeliveryPlanner::JudgeRelease(Tuning, 0.f) == EReleaseQuality::Perfect);
+	TestTrue(TEXT("Slightly early is good"), FDeliveryPlanner::JudgeRelease(Tuning, -0.08f) == EReleaseQuality::Good);
+	TestTrue(TEXT("Very early is loose"), FDeliveryPlanner::JudgeRelease(Tuning, -0.3f) == EReleaseQuality::Loose);
+	TestTrue(TEXT("Very late is a no-ball"), FDeliveryPlanner::JudgeRelease(Tuning, 0.2f) == EReleaseQuality::Overstepped);
+
+	for (const EDeliveryStyle Style : { EDeliveryStyle::Fast, EDeliveryStyle::Medium, EDeliveryStyle::OffSpin, EDeliveryStyle::LegSpin })
+	{
+		const FDeliveryPlan Plan = FDeliveryPlanner::PlanChosen(Tuning, Style, FVector2D(400.f, 10.f), 0.f, Random);
+		TestTrue(TEXT("A perfect ball lands on the spot"), FVector2D::Distance(FVector2D(Plan.PitchPoint), FVector2D(400.f, 10.f)) < 20.f);
+		TestFalse(TEXT("A perfect ball is legal"), Plan.bNoBall);
+		FBallState AtStumps;
+		TestTrue(TEXT("It reaches the stumps"), FBallFlight::PredictAtX(Plan.Release, 0.f, AtStumps));
+	}
+	auto LineAtStumps = [&](EDeliveryStyle Style)
+	{
+		FBallState AtStumps;
+		FBallFlight::PredictAtX(FDeliveryPlanner::PlanChosen(Tuning, Style, FVector2D(400.f, 0.f), 0.f, Random).Release, 0.f, AtStumps);
+		return AtStumps.Position.Y;
+	};
+	TestTrue(TEXT("Off spin turns in and leg spin turns away"), LineAtStumps(EDeliveryStyle::LegSpin) - LineAtStumps(EDeliveryStyle::OffSpin) > 60.f);
+	TestTrue(TEXT("Overstepping is a no-ball"), FDeliveryPlanner::PlanChosen(Tuning, EDeliveryStyle::Fast, FVector2D(400.f, 0.f), 0.2f, Random).bNoBall);
+	return true;
+}
+
 }
 
 #endif

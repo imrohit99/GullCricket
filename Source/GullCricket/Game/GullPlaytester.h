@@ -42,11 +42,17 @@ private:
 		/** Chance each second of pressing R, and of pressing any key at all. */
 		float RestartsPerSecond = 0.f;
 		float RandomKeysPerSecond = 0.f;
+		float PausesPerSecond = 0.f;
+		/** Biggest release error when bowling, in seconds. */
+		float BowlingError = 0.12f;
+		bool bFiddlesWithRules = false;
 	};
 
 	bool SetStyle(const FString& Name);
 	void Drive(float DeltaSeconds);
 	void DriveBall();
+	void DriveBowling();
+	void DriveMenu();
 	void Press(const FKey& Key);
 	void Release(const FKey& Key);
 	/** Presses now and lets go on the next frame. */
@@ -76,6 +82,7 @@ private:
 	FMatchState LastMatch;
 	EMatchPhase LastPhase = EMatchPhase::ChooseInnings;
 	float PhaseSeconds = 0.f;
+	int32 LastEliminator = 0;
 	float Aim = 0.f;
 	float Error = 0.f;
 	float SecondTapAt = -1.f;

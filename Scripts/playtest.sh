@@ -32,10 +32,17 @@ run() {
 if [ -n "$1" ]; then
 	run "$1" "${2:-3}" "${3:-60}" "${4:-1}" "$5"
 else
-	for style in BatFirst Chase Slogger Leaver Masher DoubleTapper Holder Greedy Ditherer Skipper Chaos; do
-		run $style 4 60 1 ""
+	for style in BatFirst Chase Slogger Leaver Masher DoubleTapper Holder Greedy Ditherer Skipper WildBowler Chaos; do
+		run $style 3 60 1 "gull.Overs 3"
 	done
 	run Restarter 6 60 1 "gull.Overs 1"
+	run MenuFiddler 8 60 1 "gull.Overs 1"
+	run Pauser 3 60 1 "gull.Overs 2"
+	# Full-length matches, batting first and chasing.
+	run BatFirst 2 60 7 ""
+	run Chase 2 60 8 ""
+	# One-over matches tie often, which tests the eliminator.
+	run Leaver 15 60 9 "gull.Overs 1"
 	# Slow and fast frame rates, and unusual match lengths.
 	run Chase 2 5 2 "gull.Overs 2"
 	run Chase 2 20 3 "gull.Overs 2"

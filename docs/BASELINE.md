@@ -1,6 +1,6 @@
 # Box cricket: baseline proposal
 
-Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. Milestones 1, 2 and 3 are built and ready to play. They were playtested on 16 December 2026, with results in [PLAYTEST.md](PLAYTEST.md). Tuning comes after the later milestones, at the user's request.
+Status: approved on 16 December 2026, with every recommendation accepted and the name GullCricket. All four milestones are built and ready to play. They were playtested on 16 December 2026, with results in [PLAYTEST.md](PLAYTEST.md). Tuning is next.
 
 The proposal is a single-player match against the computer: 6 a side, 6 overs an innings, in a netted box where hitting the nets scores runs. We build the rules first, as plain C++ that can be tested without graphics, then put the ball, players and camera on top.
 
@@ -126,10 +126,12 @@ C++ holds the rules, ball flight and decisions. Blueprints hold looks, animation
 | `ABoxCricketGameMode` | Runs the match flow |
 | `ABoxCricketGameState` | Holds the match state and tells the screen when it changes |
 | `ABoxArena`, `ACricketBall`, `ABowlerCharacter`, `AFielderCharacter` | What you see: the box, the ball, the bowler and the fielders |
-| `ABatterPawn` | Camera, controls and the batter's swing |
+| `UCricketerBody`, `UCricketerAnim` | A mannequin in a kit, with a cap or helmet and a bat |
+| `UGullSounds` | Every sound and when to play it |
+| `ABatterPawn` | Cameras, controls and the batter on strike |
 | `UScoreboardWidget` | Score, messages and control hints |
 
-The game uses simple shapes built in C++, with no Blueprints yet. `Scripts/create_assets.py` makes the two materials, the default house rules and the level. Blueprints come in when real characters, animation and sound replace the shapes.
+`UCricketerAnim` takes the mannequin's idle and jog, then bends the body into cricket poses in code: the batting stance and swing, the bowling arm, the keeper's crouch and the throw. There are no Blueprints yet.
 
 ### Ball flight
 
@@ -161,10 +163,7 @@ It is done when a full over can be played from start to finish, every rule used 
 
 Fielders, catches, two innings, computer batting, a target and a result.
 
-- You choose whether to bat or bowl first. The toss comes in milestone 4.
-- The computer bowls for both sides until milestone 4, so you watch its innings or press Enter to skip to the end.
 - The fielders are a keeper, the bowler, cover, mid-wicket, long-off and long-on. The keeper catches, stops the ball and takes throws.
-- A tied match ends as a tie until the eliminator arrives in milestone 4.
 
 When the computer plays itself over 150 simulated matches, a first innings averages about 46 for 3, and the chasing side wins a little over half.
 
@@ -178,7 +177,13 @@ Running between the wickets, throws, run outs, the keeper and stumpings.
 
 ### 4. Bowling and polish
 
-Player bowling, the toss, a house-rules menu, the eliminator, animation, sound and a finished arena.
+Player bowling, the toss, menus, the eliminator, characters, sound and a finished arena.
+
+- **Bowling:** pick fast, medium, off spin or leg spin, aim the spot, and let go when the bar is full. A well-bowled ball is harder for the computer to time.
+- **Toss:** call heads or tails. The winner picks, and the computer usually chooses to chase.
+- **Menus:** a main menu with overs, house rules and sound, and a pause menu. Settings are saved.
+- **Eliminator:** a tied match goes to one over each with two wickets, and again if that is tied.
+- **Looks:** Unreal's mannequins in team kits, in a street of textured buildings. [ASSETS.md](ASSETS.md) lists every source.
 
 ## Tests for milestone 1
 
@@ -215,7 +220,7 @@ Measured on the empty default level at 1920 × 1200, with the frame cap off and 
 
 The slowest 5% of frames still took 22 ms or more. These were single runs, and the real game will be heavier, so we will measure again at each milestone.
 
-Milestone 1, measured at 1920 × 1200 on simple shapes: a median of 8.1 ms a frame (about 123 a second) with the cap off, and a steady 60 with it on.
+The finished game, measured at 1920 × 1200: a median of 8.3 ms a frame (about 120 a second) with the cap off, and a steady 60 with it on.
 
 ## Dependencies
 

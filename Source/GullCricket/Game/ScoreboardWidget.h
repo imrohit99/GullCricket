@@ -5,9 +5,11 @@
 #include "ScoreboardWidget.generated.h"
 
 class ABoxCricketGameState;
+class UBorder;
+class UProgressBar;
 class UTextBlock;
 
-/** Score, this over, the last ball's result and the controls. */
+/** Everything drawn over the game: the score, messages, menus, the release bar and the controls. */
 UCLASS()
 class GULLCRICKET_API UScoreboardWidget : public UUserWidget
 {
@@ -22,26 +24,31 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
 	UFUNCTION()
 	void Refresh();
 
-	FText MessageFor(const ABoxCricketGameState& Game) const;
-	FText DetailFor(const ABoxCricketGameState& Game) const;
-	FText HelpFor(const ABoxCricketGameState& Game) const;
+	void ShowMenu(const ABoxCricketGameState& Game);
+	FString MessageFor(const ABoxCricketGameState& Game) const;
+	FString DetailFor(const ABoxCricketGameState& Game) const;
+	FString HelpFor(const ABoxCricketGameState& Game) const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ScorePanel;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Side;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Chase;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Score;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Overs;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Chase;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ThisOver;
@@ -60,4 +67,19 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Help;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> BarPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> Bar;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> MenuPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> MenuTitle;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> MenuLines;
 };

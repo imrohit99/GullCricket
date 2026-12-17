@@ -2,6 +2,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Flight/BoxGeometry.h"
 #include "Game/ShapeBuilder.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ACricketBall::ACricketBall()
 {
@@ -18,7 +19,10 @@ ACricketBall::ACricketBall()
 void ACricketBall::BeginPlay()
 {
 	Super::BeginPlay();
-	GullShapes::Paint(Ball, FLinearColor(0.75f, 1.f, 0.08f), 0.8f);
+	if (UMaterialInstanceDynamic* Felt = GullShapes::PaintTextured(Ball, TEXT("Fabric086"), FLinearColor(1.5f, 2.1f, 0.18f), 6.f))
+	{
+		Felt->SetScalarParameterValue(TEXT("Glow"), 0.35f);
+	}
 	GullShapes::Paint(Spot, FLinearColor(0.004f, 0.004f, 0.004f));
 }
 

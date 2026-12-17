@@ -2,7 +2,7 @@
 
 GullCricket is a C++ project for Unreal Engine 5.9 on macOS (Apple silicon). It has one runtime module, `GullCricket`, in `Source/GullCricket`.
 
-The game is box cricket. The design, rules and milestones are in `docs/BASELINE.md`. The user approved it on 16 December 2026. Build one milestone at a time. Milestones 1, 2 and 3 are done.
+The game is box cricket. The design, rules and milestones are in `docs/BASELINE.md`. The user approved it on 16 December 2026. Build one milestone at a time. All four are done, and tuning by the user is next.
 
 Rendering is tuned for a fanless M4 MacBook Air with 16 GB. Keep Lumen, Nanite, virtual shadow maps and ray tracing off unless the user asks.
 
@@ -28,7 +28,7 @@ open -a "$UE/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/GullCricket.upro
 
 Run `Scripts/playtest.sh` after changing gameplay. It plays the real game through its keys and reports anything impossible. See `docs/PLAYTEST.md`. Watch a recording too (`-GullRecord` with `-GullPlaytest=<style>`), because the checks cannot see a bad view.
 
-`gull.AutoBat 2` in the console makes the game bat by itself, which helps when checking a change on screen. `3` does the same through real key presses. `gull.Overs 2` makes the next match two overs each.
+`gull.AutoBat 2` in the console makes the game play itself, which helps when checking a change on screen. `gull.Overs 2` makes the next match two overs each.
 
 Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Applications/Xcode_26.1.1.app`, next to a newer Xcode, and has Apple's Metal Toolchain installed. If `xcodebuild -version` shows another version, run `export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer` before building.
 
@@ -39,6 +39,7 @@ Build with Xcode 26.1.1, the version Epic recommends for UE 5.9. It is at `/Appl
 - `Source/GullCricket/Game`: actors, match flow and the scoreboard.
 - `Source/GullCricket/Tests`: automation tests. Add one for every rule or flight change.
 - `Scripts/create_assets.py`: rebuilds the materials, default rules and level. It overwrites them, so do not run it after editing those by hand.
+- `Scripts/create_look.py`: imports the downloads in `docs/ASSETS.md` and builds the textured materials. Add `--materials-only` to rebuild just the materials.
 
 ## Unreal MCP
 
@@ -57,6 +58,7 @@ MCP tools change live assets, so commit before a long editing session.
 ## Git
 
 - Commit and push to `origin` (the private GitHub repo `imrohit99/GullCricket`) after each change the user approves.
-- Never force-push, and keep the repo private unless the user asks.
+- Never force-push, and keep the repo private. It holds Unreal Engine content that must not be shared publicly.
+- Record the source and licence of every new asset in `docs/ASSETS.md`.
 - Binary assets go through Git LFS. `Binaries`, `Intermediate`, `Saved` and `DerivedDataCache` are generated and ignored.
 - Keep the project outside OneDrive, iCloud Drive and other synced folders.

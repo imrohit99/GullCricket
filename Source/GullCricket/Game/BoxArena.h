@@ -20,7 +20,8 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void ShowPitchMarker(const FVector& Point);
+	/** Size 1 suits the view from behind the batter. */
+	void ShowPitchMarker(const FVector& Point, float Size = 1.f);
 	void HidePitchMarker();
 
 	void BreakStumps(bool bBowlersEnd = false);
@@ -56,6 +57,10 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Arena")
 	TArray<TObjectPtr<UStaticMeshComponent>> Buildings;
 
+	/** Shutters, benches, crates and lamps around the box. */
+	UPROPERTY(VisibleAnywhere, Category = "Arena")
+	TArray<TObjectPtr<UStaticMeshComponent>> Props;
+
 	UPROPERTY(VisibleAnywhere, Category = "Arena")
 	TObjectPtr<UStaticMeshComponent> PitchMarker;
 
@@ -67,4 +72,5 @@ private:
 	float StumpFall = -1.f;
 	bool bBowlersStumps = false;
 	float MarkerPulse = 0.f;
+	float MarkerSize = 1.f;
 };

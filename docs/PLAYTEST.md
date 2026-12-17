@@ -4,6 +4,26 @@ Tested on 16 December 2026, on milestones 1 to 3: batting, fielding, a full matc
 
 **Result:** seven bugs found and fixed. After the fixes, the full set of playtests ran again with no problems: 69 matches, 2,143 balls and about 4 hours 20 minutes of play. The 19 automated tests pass too.
 
+## Milestone 4, tested later the same day
+
+Bowling, the toss, menus, pausing, the eliminator and the new characters were playtested with four more styles:
+
+| Style | What it does |
+|---|---|
+| WildBowler | Lets go of the ball at any moment |
+| MenuFiddler | Changes the overs and house rules at random before each match |
+| Pauser | Pauses at random moments and moves around the menu |
+| Chaos | Now presses the bowling and menu keys too |
+
+More than 170 matches were played, with no scoring, rules or screen problems. Several went to an eliminator, which worked each time. The 20 automated tests pass.
+
+Two things were changed after watching and counting:
+
+- Aiming could put the ball far wide of the stumps, which gave away too many runs. The red spot now stays nearer the stumps, and spin turns a little less.
+- The batter's hands did not reach the bat handle, so the grip was moved closer.
+
+Everything below is from the first playtest, on milestones 1 to 3.
+
 ## How it was tested
 
 A playtester built into the game presses the game's own keys, one at a time, the way a person would. It plays the real match flow, controls, scoring and screen text. Most runs are not shown on screen, so hours of play take minutes.
@@ -72,7 +92,6 @@ The playtester itself raised some false alarms while it was being built, such as
 ## Still open
 
 - **No person has played it.** The key presses go in at the game's input, not through the keyboard or the window. How the timing feels needs a real player.
-- **There is no pause or quit key.** Use Cmd + Q to close the game. This belongs with the menu in milestone 4.
 - **Balance, for the tuning stage.** Fours are rare, at fewer than 2 in every 100 balls when the computer plays itself. The computer won 52 of the 69 matches, though many of those were played badly on purpose.
 
 ## Run it again

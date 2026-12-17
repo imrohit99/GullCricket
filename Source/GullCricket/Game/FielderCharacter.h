@@ -5,9 +5,10 @@
 #include "GameFramework/Actor.h"
 #include "FielderCharacter.generated.h"
 
-class UStaticMeshComponent;
+class UCricketerBody;
+struct FTeamKit;
 
-/** A fielder's placeholder body. FFieldingTeam decides where they go. */
+/** A fielder you can see. FFieldingTeam decides where they go. */
 UCLASS()
 class GULLCRICKET_API AFielderCharacter : public AActor
 {
@@ -16,41 +17,42 @@ class GULLCRICKET_API AFielderCharacter : public AActor
 public:
 	AFielderCharacter();
 
-	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Puts them in their place at once. The keeper crouches. */
 	void TakeRole(EFieldRole InRole);
 
-	void SetShirt(const FLinearColor& Color);
+	void Wear(const FTeamKit& Kit);
 
 	/** Moves them at once, without running. */
 	void PlaceAt(const FVector& Spot);
 
-	/** Puts a bat in their hands, for the batter at the bowler's end. */
-	void GiveBat();
-
 	/** Runs to a spot on the turf while watching the ball. */
 	void GoTo(const FVector& Spot, const FVector& BallPosition);
+
+	/** Says whether they have the ball. Letting go of it plays a throw. */
+	void SetHolding(bool bHas);
 
 	FVector GetHandLocation() const;
 	bool IsCrouching() const;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Fielder")
-	TArray<TObjectPtr<UStaticMeshComponent>> Body;
-
-	UPROPERTY(VisibleAnywhere, Category = "Fielder")
-	TObjectPtr<USceneComponent> Upper;
-
-	UPROPERTY(VisibleAnywhere, Category = "Fielder")
-	TArray<TObjectPtr<USceneComponent>> Hips;
-
-	UPROPERTY(VisibleAnywhere, Category = "Fielder")
-	TObjectPtr<UStaticMeshComponent> Bat;
+	TObjectPtr<UCricketerBody> Body;
 
 	EFieldRole Role = EFieldRole::Cover;
 	FVector Target = FVector::ZeroVector;
 	FVector Watching = FVector::ZeroVector;
-	float StrideTime = 0.f;
+	float Running = 0.f;
+	float Crouch = 0.f;
+	float ThrowTime = -1.f;
+	bool bHolding = false;
+	bool bIsBatter = false;
+};
+
+/** The batter at the bowler's end, who moves like a fielder but has a bat, pads and helmet. */
+UCLASS()
+class GULLCRICKET_API APartnerCharacter : public AFielderCharacter
+{
+	GENERATED_BODY()
 };

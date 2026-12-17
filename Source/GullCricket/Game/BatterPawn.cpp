@@ -5,9 +5,9 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Engine/LocalPlayer.h"
-#include "Engine/World.h"
 #include "Flight/Batting.h"
 #include "Flight/BoxGeometry.h"
+#include "Game/CricketerBody.h"
 #include "Game/ShapeBuilder.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -16,11 +16,22 @@
 
 namespace
 {
-	using GullShapes::EShape;
+	/** A right-hander stands on the leg side of the ball, side-on. */
+	const FVector StanceFeet(GullBox::ContactX - 25.f, -66.f, 0.f);
 
-	const FRotator StanceRotation(-25.f, 0.f, 12.f);
-	const FRotator BackliftRotation(-120.f, 0.f, 12.f);
-	const FRotator CarryRotation(35.f, 0.f, 0.f);
+	/** Where the hands are, from the feet, and how the bat is turned. */
+	struct FGrip
+	{
+		FVector Hands;
+		FRotator Bat;
+	};
+	const FGrip Stance = { FVector(4.f, 38.f, 86.f), FRotator(-26.f, 0.f, 4.f) };
+	const FGrip Backlift = { FVector(-30.f, 30.f, 112.f), FRotator(-150.f, 0.f, 12.f) };
+
+	FGrip Blend(const FGrip& A, const FGrip& B, float Alpha)
+	{
+		return { FMath::Lerp(A.Hands, B.Hands, Alpha), FMath::Lerp(A.Bat, B.Bat, Alpha) };
+	}
 }
 
 ABatterPawn::ABatterPawn()
@@ -31,46 +42,47 @@ ABatterPawn::ABatterPawn()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
-	Camera->SetRelativeLocationAndRotation(FVector(-560.f, 25.f, 300.f), FRotator(-11.f, 0.f, 0.f));
-	Camera->SetFieldOfView(62.f);
+	LookFromBowlersEnd(false);
 
 	BodyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BodyRoot"));
 	BodyRoot->SetupAttachment(Root);
-
-	// A right-hander stands on the leg side of the ball, side-on.
-	const FVector Feet(GullBox::ContactX - 25.f, -62.f, 0.f);
-	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("Torso"), EShape::Cylinder, FVector(42.f, 32.f, 60.f), Feet + FVector(0.f, 4.f, 112.f), FRotator(0.f, 0.f, 12.f)));
-	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("Head"), EShape::Sphere, FVector(27.f), Feet + FVector(0.f, 14.f, 158.f)));
-	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("LegFront"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(20.f, 0.f, 43.f)));
-	Body.Add(GullShapes::Add(this, BodyRoot, TEXT("LegBack"), EShape::Cylinder, FVector(19.f, 19.f, 86.f), Feet + FVector(-20.f, 0.f, 43.f)));
-
-	Hands = CreateDefaultSubobject<USceneComponent>(TEXT("Hands"));
-	Hands->SetupAttachment(BodyRoot);
-	Hands->SetRelativeLocation(Feet + FVector(8.f, 42.f, 98.f));
-	Hands->SetRelativeRotation(StanceRotation);
-	Body.Add(GullShapes::Add(this, Hands, TEXT("Blade"), EShape::Cube, FVector(5.f, 11.f, 58.f), FVector(0.f, 0.f, -52.f)));
-	Body.Add(GullShapes::Add(this, Hands, TEXT("Handle"), EShape::Cylinder, FVector(4.f, 4.f, 30.f), FVector(0.f, 0.f, -10.f)));
+	BodyRoot->SetRelativeLocation(StanceFeet);
+	Body = CreateDefaultSubobject<UCricketerBody>(TEXT("Body"));
+	Body->SetupAttachment(BodyRoot);
+	// Side-on, facing the off side.
+	Body->SetRelativeRotation(FRotator::ZeroRotator);
+	Body->BuildParts(this, true, 1 + 2);
 
 	AimPivot = CreateDefaultSubobject<USceneComponent>(TEXT("AimPivot"));
 	AimPivot->SetupAttachment(Root);
 	AimPivot->SetRelativeLocation(FVector(GullBox::ContactX, 0.f, 1.6f));
-	AimArrow = GullShapes::Add(this, AimPivot, TEXT("AimArrow"), EShape::Cube, FVector(170.f, 9.f, 0.6f), FVector(235.f, 0.f, 0.f));
+	AimArrow = GullShapes::Add(this, AimPivot, TEXT("AimArrow"), GullShapes::EShape::Cube, FVector(170.f, 9.f, 0.6f), FVector(235.f, 0.f, 0.f));
 	AimArrow->SetCastShadow(false);
 }
 
-void ABatterPawn::BeginPlay()
+void ABatterPawn::LookFromBowlersEnd(bool bBowlersEnd)
 {
-	Super::BeginPlay();
-	const FLinearColor Helmet(0.02f, 0.06f, 0.25f);
-	const FLinearColor Pads(0.8f, 0.8f, 0.78f);
-	const FLinearColor Willow(0.75f, 0.55f, 0.3f);
-	const FLinearColor Grip(0.05f, 0.05f, 0.05f);
-	const FLinearColor Colors[] = { FLinearColor::White, Helmet, Pads, Pads, Willow, Grip };
-	for (int32 Index = 0; Index < Body.Num(); ++Index)
+	if (bBowlersEnd)
 	{
-		GullShapes::Paint(Body[Index], Colors[Index]);
+		Camera->SetRelativeLocationAndRotation(FVector(2360.f, 20.f, 350.f), FRotator(-10.f, 180.f, 0.f));
+		Camera->SetFieldOfView(50.f);
 	}
-	GullShapes::Paint(AimArrow, FLinearColor(1.f, 0.9f, 0.2f), 0.8f);
+	else
+	{
+		Camera->SetRelativeLocationAndRotation(FVector(-560.f, 25.f, 300.f), FRotator(-11.f, 0.f, 0.f));
+		Camera->SetFieldOfView(62.f);
+	}
+}
+
+void ABatterPawn::Wear(const FTeamKit& Kit)
+{
+	Body->Wear(Kit);
+	GullShapes::Paint(AimArrow, FLinearColor(1.f, 0.8f, 0.1f), 0.5f);
+}
+
+void ABatterPawn::ShowAim(bool bShow)
+{
+	AimArrow->SetVisibility(bShow);
 }
 
 void ABatterPawn::CreateControls()
@@ -80,22 +92,16 @@ void ABatterPawn::CreateControls()
 		return;
 	}
 
-	auto MakeAction = [this](const TCHAR* Name, EInputActionValueType Type)
+	auto MakeAction = [this](const FString& Name, EInputActionValueType Type)
 	{
-		UInputAction* Action = NewObject<UInputAction>(this, Name);
+		UInputAction* Action = NewObject<UInputAction>(this, FName(*Name));
 		Action->ValueType = Type;
+		Action->bTriggerWhenPaused = true;
 		return Action;
 	};
+	Controls = NewObject<UInputMappingContext>(this, TEXT("IMC_GullCricket"));
 	AimAction = MakeAction(TEXT("IA_Aim"), EInputActionValueType::Axis2D);
-	PlayAction = MakeAction(TEXT("IA_Play"), EInputActionValueType::Boolean);
-	PlayLoftedAction = MakeAction(TEXT("IA_PlayLofted"), EInputActionValueType::Boolean);
 	LoftAction = MakeAction(TEXT("IA_Loft"), EInputActionValueType::Boolean);
-	RestartAction = MakeAction(TEXT("IA_Restart"), EInputActionValueType::Boolean);
-	BatFirstAction = MakeAction(TEXT("IA_BatFirst"), EInputActionValueType::Boolean);
-	BowlFirstAction = MakeAction(TEXT("IA_BowlFirst"), EInputActionValueType::Boolean);
-	SkipAction = MakeAction(TEXT("IA_Skip"), EInputActionValueType::Boolean);
-	SendBackAction = MakeAction(TEXT("IA_SendBack"), EInputActionValueType::Boolean);
-	Controls = NewObject<UInputMappingContext>(this, TEXT("IMC_Batting"));
 
 	auto MapAim = [this](const FKey& Key, bool bVertical, bool bNegative)
 	{
@@ -118,27 +124,35 @@ void ABatterPawn::CreateControls()
 	MapAim(EKeys::Right, false, false);
 	MapAim(EKeys::Left, false, true);
 	Controls->MapKey(AimAction, EKeys::Gamepad_Left2D);
-
-	for (const FKey& Key : { EKeys::SpaceBar, EKeys::LeftMouseButton, EKeys::Gamepad_FaceButton_Bottom })
-	{
-		Controls->MapKey(PlayAction, Key);
-	}
-	for (const FKey& Key : { EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Right })
-	{
-		Controls->MapKey(PlayLoftedAction, Key);
-	}
 	Controls->MapKey(LoftAction, EKeys::LeftShift);
 	Controls->MapKey(LoftAction, EKeys::RightShift);
-	Controls->MapKey(RestartAction, EKeys::R);
-	Controls->MapKey(RestartAction, EKeys::Gamepad_FaceButton_Top);
-	Controls->MapKey(BatFirstAction, EKeys::One);
-	Controls->MapKey(BatFirstAction, EKeys::Gamepad_DPad_Left);
-	Controls->MapKey(BowlFirstAction, EKeys::Two);
-	Controls->MapKey(BowlFirstAction, EKeys::Gamepad_DPad_Right);
-	Controls->MapKey(SendBackAction, EKeys::Q);
-	Controls->MapKey(SendBackAction, EKeys::Gamepad_FaceButton_Left);
-	Controls->MapKey(SkipAction, EKeys::Enter);
-	Controls->MapKey(SkipAction, EKeys::Gamepad_Special_Right);
+
+	// In the same order as EGullCommand.
+	const TArray<TArray<FKey>> Keys = {
+		{ EKeys::SpaceBar, EKeys::LeftMouseButton, EKeys::Gamepad_FaceButton_Bottom },
+		{ EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Right },
+		{ EKeys::Q, EKeys::Gamepad_FaceButton_Left },
+		{ EKeys::Enter, EKeys::Gamepad_Special_Left },
+		{ EKeys::R, EKeys::Gamepad_FaceButton_Top },
+		{ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right },
+		{ EKeys::One, EKeys::Gamepad_LeftShoulder },
+		{ EKeys::Two, EKeys::Gamepad_RightShoulder },
+		{ EKeys::Three, EKeys::Gamepad_LeftTrigger },
+		{ EKeys::Four, EKeys::Gamepad_RightTrigger },
+		{ EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up },
+		{ EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down },
+		{ EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left },
+		{ EKeys::D, EKeys::Right, EKeys::Gamepad_DPad_Right },
+	};
+	for (int32 Index = 0; Index < Keys.Num(); ++Index)
+	{
+		UInputAction* Action = MakeAction(FString::Printf(TEXT("IA_Command%d"), Index), EInputActionValueType::Boolean);
+		CommandActions.Add(Action);
+		for (const FKey& Key : Keys[Index])
+		{
+			Controls->MapKey(Action, Key);
+		}
+	}
 }
 
 void ABatterPawn::PawnClientRestart()
@@ -164,112 +178,64 @@ void ABatterPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 	CreateControls();
-
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
-	Input->BindAction(AimAction, ETriggerEvent::Triggered, this, &ABatterPawn::HandleAim);
-	Input->BindAction(AimAction, ETriggerEvent::Completed, this, &ABatterPawn::HandleAimReleased);
-	Input->BindAction(PlayAction, ETriggerEvent::Started, this, &ABatterPawn::HandlePlay);
-	Input->BindAction(PlayLoftedAction, ETriggerEvent::Started, this, &ABatterPawn::HandlePlayLofted);
-	Input->BindAction(LoftAction, ETriggerEvent::Triggered, this, &ABatterPawn::HandleLoftHeld);
-	Input->BindAction(LoftAction, ETriggerEvent::Completed, this, &ABatterPawn::HandleLoftHeld);
-	Input->BindAction(RestartAction, ETriggerEvent::Started, this, &ABatterPawn::HandleRestart);
-	Input->BindAction(BatFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBatFirst);
-	Input->BindAction(BowlFirstAction, ETriggerEvent::Started, this, &ABatterPawn::HandleBowlFirst);
-	Input->BindAction(SkipAction, ETriggerEvent::Started, this, &ABatterPawn::HandleSkip);
-	Input->BindAction(SendBackAction, ETriggerEvent::Started, this, &ABatterPawn::HandleSendBack);
-}
-
-void ABatterPawn::HandleAim(const FInputActionValue& Value)
-{
-	Aim = Value.Get<FVector2D>().GetClampedToMaxSize(1.0);
-}
-
-void ABatterPawn::HandleAimReleased()
-{
-	Aim = FVector2D::ZeroVector;
-}
-
-void ABatterPawn::ReadHeldControls()
-{
-	const APlayerController* Player = Cast<APlayerController>(GetController());
-	const UEnhancedInputLocalPlayerSubsystem* Input = Player ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()) : nullptr;
-	if (const UEnhancedPlayerInput* Keys = Input ? Input->GetPlayerInput() : nullptr)
+	for (int32 Index = 0; Index < CommandActions.Num(); ++Index)
 	{
-		Aim = Keys->GetActionValue(AimAction).Get<FVector2D>().GetClampedToMaxSize(1.0);
-		bLoftHeld = Keys->GetActionValue(LoftAction).Get<bool>();
+		Input->BindAction(CommandActions[Index], ETriggerEvent::Started, this, &ABatterPawn::HandleCommand, static_cast<EGullCommand>(Index));
 	}
 }
 
-void ABatterPawn::HandlePlay()
+FVector2D ABatterPawn::ReadAim() const
 {
-	ReadHeldControls();
-	OnSwing.ExecuteIfBound(Aim, bLoftHeld);
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	const UEnhancedInputLocalPlayerSubsystem* Input = Player ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()) : nullptr;
+	const UEnhancedPlayerInput* Keys = Input ? Input->GetPlayerInput() : nullptr;
+	return Keys ? Keys->GetActionValue(AimAction).Get<FVector2D>().GetClampedToMaxSize(1.0) : FVector2D::ZeroVector;
 }
 
-void ABatterPawn::HandlePlayLofted()
+void ABatterPawn::HandleCommand(EGullCommand Command)
 {
-	ReadHeldControls();
-	OnSwing.ExecuteIfBound(Aim, true);
-}
-
-void ABatterPawn::HandleLoftHeld(const FInputActionValue& Value)
-{
-	bLoftHeld = Value.Get<bool>();
-}
-
-void ABatterPawn::HandleRestart()
-{
-	OnRestart.ExecuteIfBound();
-}
-
-void ABatterPawn::HandleBatFirst()
-{
-	OnChoice.ExecuteIfBound(true);
-}
-
-void ABatterPawn::HandleBowlFirst()
-{
-	OnChoice.ExecuteIfBound(false);
-}
-
-void ABatterPawn::HandleSkip()
-{
-	OnSkip.ExecuteIfBound();
+	if (Command == EGullCommand::Hit)
+	{
+		// Read the loft key now, so it counts even when both are pressed in the same frame.
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		const UEnhancedInputLocalPlayerSubsystem* Input = Player ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()) : nullptr;
+		const UEnhancedPlayerInput* Keys = Input ? Input->GetPlayerInput() : nullptr;
+		if (Keys && Keys->GetActionValue(LoftAction).Get<bool>())
+		{
+			Command = EGullCommand::HitLofted;
+		}
+	}
+	OnCommand.ExecuteIfBound(Command);
 }
 
 bool ABatterPawn::IsAtHome() const
 {
-	return BodyRoot->GetRelativeLocation().IsNearlyZero(1.f);
-}
-
-void ABatterPawn::HandleSendBack()
-{
-	OnSendBack.ExecuteIfBound();
+	return BodyRoot->GetRelativeLocation().Equals(StanceFeet, 1.f);
 }
 
 void ABatterPawn::RunTo(float X, bool bRunning)
 {
-	BodyRoot->SetRelativeLocation(FVector(X - (GullBox::ContactX - 25.f), 0.f, 0.f));
-	const float Stride = bRunning ? FMath::Sin(GetWorld()->GetTimeSeconds() * 16.f) * 35.f : 0.f;
+	if (bRunning && FMath::Abs(X - LastX) > 0.1f)
+	{
+		RunFacing = X > LastX ? -90.f : 90.f;
+	}
+	LastX = X;
+	bRunningNow = bRunning;
 	if (bRunning)
 	{
-		// The shot is over, so carry the bat low.
 		SwingTime = -1.f;
-		Hands->SetRelativeRotation(CarryRotation);
 	}
-	// The legs are the third and fourth parts of the body.
-	Body[2]->SetRelativeRotation(FRotator(Stride, 0.f, 0.f));
-	Body[3]->SetRelativeRotation(FRotator(-Stride, 0.f, 0.f));
+	BodyRoot->SetRelativeLocation(FVector(X, StanceFeet.Y, 0.f));
 }
 
-void ABatterPawn::SetShirt(const FLinearColor& Color)
+void ABatterPawn::ResetStance()
 {
-	GullShapes::Paint(Body[0], Color);
-}
-
-void ABatterPawn::ShowAim(bool bShow)
-{
-	AimArrow->SetVisibility(bShow);
+	SwingTime = -1.f;
+	bRunningNow = false;
+	Running = 0.f;
+	LastX = StanceFeet.X;
+	BodyRoot->SetRelativeLocation(StanceFeet);
 }
 
 void ABatterPawn::PlaySwing(const FVector2D& InAim, bool bLofted, float LeadSeconds)
@@ -280,40 +246,63 @@ void ABatterPawn::PlaySwing(const FVector2D& InAim, bool bLofted, float LeadSeco
 	bSwingLofted = bLofted;
 }
 
-void ABatterPawn::ResetStance()
-{
-	SwingTime = -1.f;
-	Hands->SetRelativeRotation(StanceRotation);
-	RunTo(GullBox::ContactX - 25.f, false);
-}
-
 void ABatterPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	AimPivot->SetRelativeRotation(FRotator(0.f, FBattingModel::AimToAngle(Aim), 0.f));
+	AimPivot->SetRelativeRotation(FRotator(0.f, FBattingModel::AimToAngle(ReadAim()), 0.f));
 
-	if (SwingTime < 0.f)
+	Running = FMath::FInterpTo(Running, bRunningNow ? 1.f : 0.f, DeltaSeconds, 14.f);
+	const bool bAway = !IsAtHome();
+	Body->SetRelativeRotation(FRotator(0.f, bAway ? RunFacing : 0.f, 0.f));
+
+	FCricketerPose& Pose = Body->Pose();
+	Pose = FCricketerPose();
+	const FVector Feet = BodyRoot->GetComponentLocation();
+
+	if (bAway)
 	{
+		// Carrying the bat in the right hand.
+		Pose.Run = Running;
+		const FVector Hand = Body->GetComponentTransform().TransformPosition(FVector(-30.f, 22.f, 86.f));
+		Body->HoldBat(FTransform(FRotator(Running * 55.f - 12.f, RunFacing + 90.f, 0.f), Hand), false);
+		Body->ApplyPose();
 		return;
 	}
-	SwingTime += DeltaSeconds;
 
 	// Back, down through the ball at SwingLead, then up into the follow-through.
-	const float Backlift = SwingLead * 0.4f;
-	const FRotator Finish(bSwingLofted ? 150.f : 95.f, SwingYaw * 0.6f, 0.f);
-	const FRotator Contact(8.f, SwingYaw * 0.5f, 0.f);
-	FRotator Pose;
-	if (SwingTime < Backlift)
+	const FGrip Contact = { FVector(16.f, 42.f, 84.f), FRotator(10.f, SwingYaw * 0.4f, 0.f) };
+	const FGrip Finish = { bSwingLofted ? FVector(26.f, 20.f, 152.f) : FVector(32.f, 32.f, 120.f), FRotator(bSwingLofted ? 175.f : 105.f, SwingYaw * 0.6f, 0.f) };
+	FGrip Now = Stance;
+	float Through = 0.f;
+	if (SwingTime >= 0.f)
 	{
-		Pose = FMath::Lerp(StanceRotation, BackliftRotation, SwingTime / Backlift);
+		SwingTime += DeltaSeconds;
+		const float BackliftEnd = SwingLead * 0.4f;
+		if (SwingTime < BackliftEnd)
+		{
+			Now = Blend(Stance, Backlift, SwingTime / BackliftEnd);
+			Through = -SwingTime / BackliftEnd;
+		}
+		else if (SwingTime < SwingLead)
+		{
+			const float Alpha = (SwingTime - BackliftEnd) / (SwingLead - BackliftEnd);
+			Now = Blend(Backlift, Contact, Alpha);
+			Through = Alpha - 1.f;
+		}
+		else
+		{
+			Through = FMath::InterpEaseOut(0.f, 1.f, FMath::Min((SwingTime - SwingLead) / 0.28f, 1.f), 2.f);
+			Now = Blend(Contact, Finish, Through);
+		}
 	}
-	else if (SwingTime < SwingLead)
-	{
-		Pose = FMath::Lerp(BackliftRotation, Contact, (SwingTime - Backlift) / (SwingLead - Backlift));
-	}
-	else
-	{
-		Pose = FMath::Lerp(Contact, Finish, FMath::InterpEaseOut(0.f, 1.f, FMath::Min((SwingTime - SwingLead) / 0.25f, 1.f), 2.f));
-	}
-	Hands->SetRelativeRotation(Pose);
+
+	Pose.Crouch = 13.f;
+	Pose.Stance = 14.f;
+	Pose.Lean = 20.f - 12.f * FMath::Max(Through, 0.f);
+	// The shoulders turn away for the backlift and come round with the shot.
+	Pose.Twist = Through * (Through < 0.f ? 18.f : 48.f);
+	// Watching the bowler, who is to the left of a right-hander standing side-on.
+	Pose.HeadTurn = 68.f - FMath::Max(Through, 0.f) * 30.f;
+	Body->HoldBat(FTransform(Now.Bat, Feet + Now.Hands), true);
+	Body->ApplyPose();
 }

@@ -8,7 +8,7 @@ namespace
 {
 	using GullShapes::EShape;
 
-	constexpr float NetOpacity = 0.45f;
+	constexpr float NetOpacity = 0.32f;
 	const FLinearColor SideNetColor(0.25f, 0.55f, 1.f);
 	const FLinearColor StraightNetColor(1.f, 0.6f, 0.1f);
 	const FLinearColor PlainNetColor(0.75f, 0.8f, 0.85f);
@@ -76,12 +76,12 @@ ABoxArena::ABoxArena()
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			const FName Name(*FString::Printf(TEXT("%sStump%d"), Prefix, Index));
-			Stumps.Add(GullShapes::Add(this, Root, Name, EShape::Cylinder, FVector(3.6f, 3.6f, StumpHeight), FVector(X, (Index - 1) * 9.6f, StumpHeight * 0.5f)));
+			Stumps.Add(GullShapes::AddMesh(this, Root, Name, TEXT("/Game/Meshes/SM_Stump.SM_Stump"), FVector(X, (Index - 1) * 9.6f, 0.f)));
 		}
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			const FName Name(*FString::Printf(TEXT("%sBail%d"), Prefix, Index));
-			Stumps.Add(GullShapes::Add(this, Root, Name, EShape::Cube, FVector(2.f, 10.f, 2.f), FVector(X, (Index - 0.5f) * 10.f, StumpHeight + 1.f)));
+			Stumps.Add(GullShapes::AddMesh(this, Root, Name, TEXT("/Game/Meshes/SM_Bail.SM_Bail"), FVector(X, (Index - 0.5f) * 10.f, StumpHeight + 1.f), FRotator(0.f, 0.f, 90.f)));
 		}
 	}
 	for (const UStaticMeshComponent* Part : Stumps)
@@ -89,16 +89,46 @@ ABoxArena::ABoxArena()
 		StumpHomes.Add(Part->GetRelativeTransform());
 	}
 
-	// A few plain buildings, so the box sits in a street and not in empty space.
+	// Buildings all the way round, because the camera looks both ways. Some have a shop shutter at street level.
 	FRandomStream Random(11);
-	for (int32 Index = 0; Index < 18; ++Index)
+	constexpr int32 BuildingCount = 26;
+	for (int32 Index = 0; Index < BuildingCount; ++Index)
 	{
-		const float Angle = -75.f + Index * 9.f;
-		const float Distance = Random.FRandRange(3600.f, 5200.f);
-		const float Tall = Random.FRandRange(700.f, 2000.f);
-		const FVector Place = FVector(MidX, 0.f, 0.f) + FRotator(0.f, Angle, 0.f).Vector() * Distance;
+		const float Angle = Index * 360.f / BuildingCount;
+		const float Distance = Random.FRandRange(3000.f, 3900.f);
+		const FVector Size(Random.FRandRange(700.f, 1000.f), Random.FRandRange(780.f, 1150.f), 380.f + 320.f * Random.RandRange(1, 4));
+		const FRotator Facing(0.f, Angle, 0.f);
+		const FVector Place = FVector(MidX, 0.f, 0.f) + Facing.Vector() * Distance;
 		const FName Name(*FString::Printf(TEXT("Building%d"), Index));
-		Buildings.Add(GullShapes::Add(this, Root, Name, EShape::Cube, FVector(Random.FRandRange(600.f, 1000.f), Random.FRandRange(600.f, 1000.f), Tall), Place + FVector(0.f, 0.f, Tall * 0.5f), FRotator(0.f, Angle, 0.f)));
+		Buildings.Add(GullShapes::Add(this, Root, Name, EShape::Cube, Size, Place + FVector(0.f, 0.f, Size.Z * 0.5f), Facing));
+
+		if (Index % 2 == 0)
+		{
+			const bool bDoor = Index % 4 == 0;
+			const TCHAR* Shutter = bDoor
+				? TEXT("/Game/Props/rollershutter_door/rollershutter_door_1k/StaticMeshes/rollershutter_door.rollershutter_door")
+				: TEXT("/Game/Props/rollershutter_window_01/rollershutter_window_01_1k/StaticMeshes/rollershutter_window_01.rollershutter_window_01");
+			const FVector Front = Place + Facing.RotateVector(FVector(-Size.X * 0.5f - 6.f, bDoor ? 0.f : 140.f, bDoor ? 0.f : 40.f));
+			Props.Add(GullShapes::AddMesh(this, Root, FName(*FString::Printf(TEXT("Shutter%d"), Index)), Shutter, Front, FRotator(0.f, Angle - 90.f, 0.f)));
+		}
+	}
+
+	const TCHAR* Bench = TEXT("/Game/Props/painted_wooden_bench/painted_wooden_bench_1k/StaticMeshes/painted_wooden_bench.painted_wooden_bench");
+	const TCHAR* Crate = TEXT("/Game/Props/wooden_crate_01/wooden_crate_01_1k/StaticMeshes/wooden_crate_01.wooden_crate_01");
+	const TCHAR* Lamp = TEXT("/Game/Props/street_lamp_02/street_lamp_02_1k/StaticMeshes/street_lamp_02.street_lamp_02");
+	for (const float Side : { -1.f, 1.f })
+	{
+		const TCHAR* End = Side > 0.f ? TEXT("Off") : TEXT("Leg");
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			Props.Add(GullShapes::AddMesh(this, Root, FName(*FString::Printf(TEXT("Bench%s%d"), End, Index)), Bench, FVector(500.f + Index * 420.f, Side * (HalfWidth + 150.f), 0.f), FRotator(0.f, Side > 0.f ? 0.f : 180.f, 0.f)));
+		}
+		Props.Add(GullShapes::AddMesh(this, Root, FName(*FString::Printf(TEXT("CrateA%s"), End)), Crate, FVector(1700.f, Side * (HalfWidth + 120.f), 0.f), FRotator(0.f, 20.f * Side, 0.f)));
+		Props.Add(GullShapes::AddMesh(this, Root, FName(*FString::Printf(TEXT("CrateB%s"), End)), Crate, FVector(1705.f, Side * (HalfWidth + 122.f), 34.f), FRotator(0.f, -15.f * Side, 0.f)));
+		for (const float X : { 150.f, 1650.f })
+		{
+			Props.Add(GullShapes::AddMesh(this, Root, FName(*FString::Printf(TEXT("Lamp%s%d"), End, static_cast<int32>(X))), Lamp, FVector(X, Side * (HalfWidth + 10.f), 450.f), FRotator(0.f, Side > 0.f ? 180.f : 0.f, 0.f)));
+		}
 	}
 
 	PitchMarker = GullShapes::Add(this, Root, TEXT("PitchMarker"), EShape::Cylinder, FVector(34.f, 34.f, 1.f), FVector(400.f, 0.f, 1.2f));
@@ -110,25 +140,31 @@ void ABoxArena::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	GullShapes::Paint(Turf[0], FLinearColor(0.05f, 0.052f, 0.06f));
-	GullShapes::Paint(Turf[1], FLinearColor(0.035f, 0.16f, 0.05f));
-	GullShapes::Paint(Turf[2], FLinearColor(0.30f, 0.21f, 0.11f));
+	GullShapes::PaintTextured(Turf[0], TEXT("Concrete049"), FLinearColor(0.75f, 0.75f, 0.8f), 400.f);
+	if (UMaterialInstanceDynamic* Grass = GullShapes::PaintTextured(Turf[1], TEXT("Grass005"), FLinearColor(0.8f, 0.95f, 0.75f), 260.f))
+	{
+		Grass->SetScalarParameterValue(TEXT("StripeCm"), 150.f);
+		Grass->SetScalarParameterValue(TEXT("RoughScale"), 1.2f);
+	}
+	// The strip is woven coir matting, as many box cricket pitches are.
+	GullShapes::PaintTextured(Turf[2], TEXT("Fabric061"), FLinearColor(1.9f, 1.25f, 0.7f), 90.f);
 	for (UStaticMeshComponent* Line : Lines)
 	{
-		GullShapes::Paint(Line, FLinearColor(0.85f, 0.85f, 0.85f), 0.1f);
+		GullShapes::Paint(Line, FLinearColor(0.85f, 0.85f, 0.85f), 0.05f);
 	}
 	for (UStaticMeshComponent* Post : Posts)
 	{
-		GullShapes::Paint(Post, FLinearColor(0.08f, 0.1f, 0.14f));
+		GullShapes::PaintTextured(Post, TEXT("Concrete034"), FLinearColor(0.16f, 0.2f, 0.26f), 120.f);
 	}
 	for (UStaticMeshComponent* Part : Stumps)
 	{
-		GullShapes::Paint(Part, FLinearColor(0.9f, 0.62f, 0.25f), 0.15f);
+		GullShapes::PaintTextured(Part, TEXT("Wood095"), FLinearColor(1.2f, 1.f, 0.75f), 40.f);
 	}
-	const FLinearColor Walls[] = { FLinearColor(0.35f, 0.2f, 0.16f), FLinearColor(0.28f, 0.28f, 0.33f), FLinearColor(0.4f, 0.33f, 0.22f), FLinearColor(0.2f, 0.28f, 0.3f) };
+	const TCHAR* Sets[] = { TEXT("Plaster007"), TEXT("Bricks105"), TEXT("PaintedPlaster017"), TEXT("Bricks106A"), TEXT("PaintedPlaster017") };
+	const FLinearColor Walls[] = { FLinearColor(0.85f, 0.72f, 0.5f), FLinearColor(1.f, 0.85f, 0.75f), FLinearColor(0.42f, 0.62f, 0.72f), FLinearColor(0.9f, 0.85f, 0.8f), FLinearColor(0.85f, 0.48f, 0.36f), FLinearColor(0.85f, 0.82f, 0.72f), FLinearColor(0.55f, 0.66f, 0.46f) };
 	for (int32 Index = 0; Index < Buildings.Num(); ++Index)
 	{
-		GullShapes::Paint(Buildings[Index], Walls[Index % UE_ARRAY_COUNT(Walls)]);
+		GullShapes::PaintBuilding(Buildings[Index], Sets[Index % UE_ARRAY_COUNT(Sets)], Walls[Index % UE_ARRAY_COUNT(Walls)], Index * 7.3f);
 	}
 	GullShapes::Paint(PitchMarker, FLinearColor(1.f, 0.05f, 0.03f), 0.35f);
 
@@ -174,13 +210,14 @@ void ABoxArena::Tick(float DeltaSeconds)
 	if (PitchMarker->IsVisible())
 	{
 		MarkerPulse += DeltaSeconds * 6.f;
-		const float Size = 0.34f + 0.05f * FMath::Sin(MarkerPulse);
+		const float Size = (0.34f + 0.05f * FMath::Sin(MarkerPulse)) * MarkerSize;
 		PitchMarker->SetRelativeScale3D(FVector(Size, Size, 0.01f));
 	}
 }
 
-void ABoxArena::ShowPitchMarker(const FVector& Point)
+void ABoxArena::ShowPitchMarker(const FVector& Point, float Size)
 {
+	MarkerSize = Size;
 	PitchMarker->SetRelativeLocation(FVector(Point.X, Point.Y, 1.2f));
 	PitchMarker->SetVisibility(true);
 }

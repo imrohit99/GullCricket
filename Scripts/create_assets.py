@@ -134,7 +134,7 @@ def make_level():
     sky_light = sky.get_component_by_class(unreal.SkyLightComponent)
     sky_light.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky_light.set_editor_property("real_time_capture", True)
-    sky_light.set_editor_property("intensity", 1.4)
+    sky_light.set_editor_property("intensity", 2.1)
 
     if not levels.save_current_level():
         raise RuntimeError("could not save the level")
