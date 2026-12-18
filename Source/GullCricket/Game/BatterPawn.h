@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UCricketerBody;
 class UStickFigure;
+class UMetaHumanBatter;
 class UInputAction;
 class UInputMappingContext;
 class UStaticMeshComponent;
@@ -96,6 +97,10 @@ private:
 	/** Drawn in place of the body while gull.Stick is on. */
 	UPROPERTY(VisibleAnywhere, Category = "Batter")
 	TObjectPtr<UStickFigure> Stick;
+
+	/** Drawn in place of the body while gull.MetaHuman is on. */
+	UPROPERTY(VisibleAnywhere, Category = "Batter")
+	TObjectPtr<UMetaHumanBatter> MetaHuman;
 
 	/** Points along the turf to show where the shot is aimed. */
 	UPROPERTY(VisibleAnywhere, Category = "Batter")

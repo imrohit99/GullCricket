@@ -53,3 +53,7 @@ Licence pages: [ambientCG](https://docs.ambientcg.com/license), [Poly Haven](htt
 - The sounds of the bat, bounce, net, stumps, catch, throw, coin and menu
 
 `Scripts/create_players.py` imports the players and fits the animations. `Scripts/create_look.py` imports everything else and builds the materials.
+
+## MetaHuman batter
+
+`Content/Characters/MetaHumans` holds the batter's MetaHuman, made on 18 December 2026 in MetaHuman Creator inside Unreal 5.9 from the built-in "Victor" preset, made more athletic, and built with the UE Optimized pipeline at Low quality. `Common` is the shared MetaHuman content the build copies in. MetaHumans made this way are covered by the Unreal Engine EULA. Hair grooms were built but are not used, because the helmet covers the head.

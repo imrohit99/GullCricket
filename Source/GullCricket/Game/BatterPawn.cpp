@@ -10,6 +10,7 @@
 #include "Game/CricketPoses.h"
 #include "Game/CricketerBody.h"
 #include "Game/ShapeBuilder.h"
+#include "Game/MetaHumanBatter.h"
 #include "Game/StickFigure.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -43,6 +44,8 @@ ABatterPawn::ABatterPawn()
 	Body->BuildParts(this, true, 3);
 	Stick = CreateDefaultSubobject<UStickFigure>(TEXT("Stick"));
 	Stick->SetupAttachment(Root);
+	MetaHuman = CreateDefaultSubobject<UMetaHumanBatter>(TEXT("MetaHuman"));
+	MetaHuman->SetupAttachment(Root);
 
 	AimPivot = CreateDefaultSubobject<USceneComponent>(TEXT("AimPivot"));
 	AimPivot->SetupAttachment(Root);
@@ -275,6 +278,7 @@ void ABatterPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	AimPivot->SetRelativeRotation(FRotator(0.f, FBattingModel::AimToAngle(ReadAim()), 0.f));
 	Stick->Draw(Body);
+	MetaHuman->Draw(Body);
 
 	TArray<FString> View;
 	if (CVarView.GetValueOnGameThread().ParseIntoArrayWS(View) == 6)

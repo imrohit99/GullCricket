@@ -39,6 +39,12 @@ Start the game with `-GullRig`. It shows the rig on a dark stage for ten seconds
 
 To record a cover drive from the bowler's end, start the game with `-GullPlaytest=CoverDriver -GullRecord` and the console command `gull.View "800 -35 175 -8.6 180 30"`.
 
+## On a MetaHuman
+
+`gull.MetaHuman 1` draws the batter as a MetaHuman instead (`MetaHumanBatter.cpp`). Every MetaHuman bone that has the same name as a rig bone turns from rest as the rig's does, after first being swung at rest to point along the rig's bone, so the A-pose and the rig's rest pose need not match. The MetaHuman is grown to the rig's leg length, then its arms are bent to put the hands where the rig's hold the bat and its legs to put the feet where the rig's stand. The face copies the body's neck and head.
+
+The meshes are `gull.MetaHumanBody`, `gull.MetaHumanFace` and `gull.MetaHumanOutfit` (empty leaves the face or clothes off). They default to our batter in `Content/Characters/MetaHumans/Batter/MH_Batter`, and any meshes on the MetaHuman body skeleton work. The clothes copy the body's bones, grown 10% about each bone so skin does not show through, and are coloured in the player's kit. The batter wears our helmet and pads on the `head` and `calf` bones. No groom is used, and the face is not animated. `gull.MetaHumanLOD` sets the level of detail (default 0) and `gull.MetaHumanFps 1` logs the frame rate every two seconds.
+
 ## Changing the bones
 
 1. Edit `Scripts/batter_rig_bones.py` and run it with `<raw folder>/rig` as its output. It also rewrites `BatterRigBones.inl`.
