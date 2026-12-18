@@ -505,7 +505,7 @@ Keep `Tests/FlightTests.cpp` and `FuzzTests.cpp` passing on the box preset. Add:
 - Changing `SpinKick` and step order will shift existing seeded test outcomes. Plan a single migration change that updates expected values, guarded by the box-preset compatibility shim.
 
 
-## 03. Batting, bowling, input and AI decisions
+## 3. Batting, bowling, input and AI decisions
 
 This section covers what the player presses, how a press becomes a shot or a delivery, the attributes that scale the outcome, and how the computer bats, bowls and captains. Physics of flight, rules and scoring belong to other sections; here we only consume `FDeliverySim`, `FBallFlight` and the match state.
 
