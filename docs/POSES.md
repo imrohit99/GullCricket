@@ -53,6 +53,16 @@ The bat toe now moves at about 15 m/s at contact. The research gives 16 m/s for 
 
 Sources read: Penn and Spratford's 2012 review of batting biomechanics (University of Canberra), Kohli and Nasser Hussain on Sky Sports (Scroll.in and the Hindustan Times, 2021), and ESPNcricinfo, Sportskeeda and The Quint on his technique. For game feel: Big Ant forums and reviews of Cricket 22 and 24, and guides to hit pause.
 
+A third pass, on 18 December 2026, compared the game frame by frame with a side-on slow-motion drive at the MCG and the bowler's-end replay, filmed from matching cameras at the same moments. The same body tracker measured both, and the drive was corrected over seven rounds:
+
+- the backlift goes back flat towards the keeper at waist height, then loops down, rather than rising high
+- the hips stay square to the off side, so the trunk does not lean towards the bowler when seen side-on
+- a wider stance, with the head behind the front foot and up
+- the bat is vertical by 0.07 seconds before contact
+- a taller finish, with the bat hanging straight in front of the face and the back foot dragging up on its toe
+
+Side-on, the trunk angle, head position and stride now match the clip to within a few degrees or centimetres at each moment. `Scripts/` does not hold the comparison tools, which live outside the repository.
+
 `HipLean` tips the hips, and `Lean` curves the back on top of that. `ReachFor` moves the step, hips and hands towards the line of the ball.
 
 `GettingReady` plays the stride and backlift in time with the ball, and `Shot` plays the rest when the player hits. The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.

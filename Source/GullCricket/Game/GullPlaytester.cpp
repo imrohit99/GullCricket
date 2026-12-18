@@ -795,7 +795,7 @@ void AGullPlaytester::CheckShot(float DeltaSeconds)
 		}
 	};
 	// Pressing long before the ball hurries the whole stride into the swing.
-	const bool bHurried = bSwinging && Game->Batter->GetSwingReadiness() > 0.35f;
+	const bool bHurried = bSwinging && Game->Batter->GetSwingReadiness() > 0.2f;
 	const float SinceContact = ShotSeconds - Game->Batter->GetSwingLead();
 	if (bSwinging && FMath::Abs(SinceContact) < 0.07f)
 	{
@@ -834,7 +834,9 @@ void AGullPlaytester::CheckShot(float DeltaSeconds)
 		Note(TEXT("front foot slid"), FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact));
 		Note(TEXT("back foot slid"), FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact));
 		Note(TEXT("front foot off the ground"), Body->GetBoneLocation(FrontAnkle).Z);
-		Check(FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact) < 3.f && FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact) < 3.f, TEXT("a planted foot slid during the shot"));
+		// The back foot drags up on its toe after the drive, as Kohli's does, but only towards the bowler and not far.
+		const FVector Dragged = Place.InverseTransformVector(Body->GetBoneLocation(BackAnkle) - BackFootAtContact);
+		Check(FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact) < 3.f && FMath::Abs(Dragged.Y) < 4.f && Dragged.X > -3.f && Dragged.X < 20.f, TEXT("a planted foot slid during the shot"));
 		if (FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact) >= 3.f || FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact) >= 3.f)
 		{
 			UE_LOG(LogPlaytest, Verbose, TEXT("SLID front %.1f back %.1f, swing %.3f, readiness %.2f, phase %s, frame %lld"), FVector::Dist2D(Body->GetBoneLocation(FrontAnkle), FrontFootAtContact), FVector::Dist2D(Body->GetBoneLocation(BackAnkle), BackFootAtContact), ShotSeconds, Game->Batter->GetSwingReadiness(), *UEnum::GetDisplayValueAsText(State.Phase).ToString(), Frames);
