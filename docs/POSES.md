@@ -63,6 +63,14 @@ A third pass, on 18 December 2026, compared the game frame by frame with a side-
 
 Side-on, the trunk angle, head position and stride now match the clip to within a few degrees or centimetres at each moment. `Scripts/` does not hold the comparison tools, which live outside the repository.
 
+A fourth pass, on 19 December 2026, used 3D motion capture instead of 2D stills. [RGB MoCap](https://github.com/toyxyz/toyxyz_RGBMocap) (its experimental macOS branch, with the GVHMR model) rebuilt the whole body in 3D from two side-on slow-motion drives in a compilation the user supplied. Joints were scaled to a 175 cm batter and read in the game's axes: towards the bowler, to the off side, and up. Both drives agreed, and the game was changed where it differed:
+
+- the stride lands 8 cm longer, with the hips following 4 cm forward from just before contact
+- the finish is high: the hands end 6 to 11 cm above the shoulders and about 45 cm in front of them, rather than at the chest
+- the front elbow points out to the leg side in the finish, and the back elbow points down
+
+RGB MoCap, its models and the footage stay outside the repository. GVHMR and SMPL-X allow only non-commercial use, so the numbers in this pass are fine for this game but not for a game that is sold.
+
 `HipLean` tips the hips, and `Lean` curves the back on top of that. `ReachFor` moves the step, hips and hands towards the line of the ball.
 
 `GettingReady` plays the stride and backlift in time with the ball, and `Shot` plays the rest when the player hits. The aim keys turn the swing after contact, so the same drive plays straight, through the covers or to leg. Each extra shot needs its own table.
